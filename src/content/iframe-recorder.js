@@ -92,7 +92,7 @@
           target: {
             tagName: target.tagName,
             id: target.id,
-            className: target.className,
+            className: target.getAttribute?.('class') || '', // on SVG, className is an object
             name: target.name,
             type: target.type,
             value: target.type === 'password' ? '***' : target.value,

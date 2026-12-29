@@ -1,3 +1,13 @@
+import {
+  getRecorderView, getSessionFlags, getElapsed, formatDuration, pluralize, validateAssertion, restoreAt, applyNewerValues
+} from './ui-logic.js';
+import { AISettingsForm } from './ai-settings.js';
+import { getProviderName, isAIReady } from '../utils/ai-providers.js';
+import { confirmDialog, showToast } from './feedback.js';
+
+const HISTORY_PREVIEW_COUNT = 20;
+const LIVE_REFRESH_MS = 1000;
+
 // Debug mode - set to false for production
 const DEBUG_MODE = false;
 const Logger = {
@@ -18,6 +28,10 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function icon(name) {
+  return `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
 /**
  * FlowScribe Unified UI Controller v5.0
  * Complete implementation with tabs, assertions, history, and all UI features
@@ -32,7 +46,6 @@ class FlowScribeUI {
     this.selectedFramework = 'playwright';
     this.generatedScriptContent = null;
     this.settings = {};
-    this.recordingStartTime = null;
     this.history = [];
     this.currentTab = 'record';
     this.isPickerActive = false;
@@ -41,31 +54,14 @@ class FlowScribeUI {
     this.hiddenActionTypes = new Set();
     this._nextActionId = 1;
 
-    // Model options for different providers
-    this.modelOptions = {
-      openai: [
-        { value: 'gpt-4.1', label: 'GPT-4.1 (Latest)' },
-        { value: 'gpt-4.1-mini', label: 'GPT-4.1 Mini (Fast)' },
-        { value: 'gpt-4.1-nano', label: 'GPT-4.1 Nano (Fastest)' }
-      ],
-      anthropic: [
-        { value: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5 (Latest)' },
-        { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5 (Fast)' }
-      ],
-      google: [
-        { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Latest)' },
-        { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Fast)' },
-        { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' }
-      ]
-    };
     this.durationTimer = null;
+    this.showAllHistory = false;
 
     this.init();
   }
 
   async init() {
     this.isPanelMode = window.parent !== window;
-    this.detectBrowser();
     this.bindElements();
     this.setupEventListeners();
     this.setupPanelMode();
@@ -85,10 +81,7 @@ class FlowScribeUI {
   setupPanelMode() {
     if (!this.isPanelMode) return;
     document.body.classList.add('panel-mode');
-    // Override the fixed 420px width on html element
-    document.documentElement.style.width = '100%';
-    document.documentElement.style.maxHeight = 'none';
-    document.documentElement.style.minHeight = '0';
+    document.querySelector('.header h1').classList.add('visually-hidden');
   }
 
   /**
@@ -123,7 +116,6 @@ class FlowScribeUI {
           // Clear the stored element
           await chrome.storage.local.remove(['pickedElement', 'pickedElementTimestamp']);
 
-          this.showToast('Element loaded! Configure your assertion.', 'success');
         } else {
           // Clear old data
           await chrome.storage.local.remove(['pickedElement', 'pickedElementTimestamp']);
@@ -132,26 +124,6 @@ class FlowScribeUI {
     } catch (error) {
       Logger.error('Failed to check for picked element:', error);
     }
-  }
-
-  // ===== Browser Detection =====
-  detectBrowser() {
-    const browserBadge = document.getElementById('browserBadge');
-    if (!browserBadge) return;
-
-    // Detect from the user agent — reliable, unlike `typeof browser`, which a
-    // polyfill or Chrome's own `browser` alias can make truthy on Chrome.
-    const ua = navigator.userAgent;
-    let browserName = 'Chrome';
-    if (ua.includes('Firefox/')) {
-      browserName = 'Firefox';
-    } else if (ua.includes('Edg/')) {
-      browserName = 'Edge';
-    } else if (ua.includes('Chrome')) {
-      browserName = 'Chrome';
-    }
-
-    browserBadge.textContent = browserName;
   }
 
   bindElements() {
@@ -163,22 +135,19 @@ class FlowScribeUI {
     this.duration = document.getElementById('duration');
 
     // Session info
-    this.sessionCard = document.getElementById('sessionCard');
-    this.sessionTitle = document.getElementById('sessionTitle');
     this.sessionUrl = document.getElementById('sessionUrl');
 
     // Framework selection
-    this.frameworkSelect = document.getElementById('frameworkSelect');
-    this.frameworkBtns = document.querySelectorAll('.framework-btn');
+    this.frameworkInputs = document.querySelectorAll('input[name="framework"]');
 
     // Control buttons
+    this.recorderControls = document.getElementById('recorderControls');
     this.startRecordingBtn = document.getElementById('startRecordingBtn');
     this.pauseRecordingBtn = document.getElementById('pauseRecordingBtn');
     this.stopRecordingBtn = document.getElementById('stopRecordingBtn');
     this.generateScriptBtn = document.getElementById('generateScriptBtn');
 
     // Quick assertion
-    this.quickAssertion = document.getElementById('quickAssertion');
     this.addAssertionBtn = document.getElementById('addAssertionBtn');
 
     // Tab navigation
@@ -187,13 +156,12 @@ class FlowScribeUI {
 
     // Assertion Builder elements
     this.pickElementBtn = document.getElementById('pickElementBtn');
-    this.manualAssertionBtn = document.getElementById('manualAssertionBtn');
     this.pickerStatus = document.getElementById('pickerStatus');
     this.cancelPickerBtn = document.getElementById('cancelPickerBtn');
     this.assertionForm = document.getElementById('assertionForm');
     this.selectorType = document.getElementById('selectorType');
     this.elementSelector = document.getElementById('elementSelector');
-    this.assertionTypeBtns = document.querySelectorAll('.assertion-type-btn');
+    this.assertionTypeInputs = document.querySelectorAll('input[name="assertionType"]');
     this.assertionValueGroup = document.getElementById('assertionValueGroup');
     this.assertionValueLabel = document.getElementById('assertionValueLabel');
     this.assertionValue = document.getElementById('assertionValue');
@@ -210,7 +178,10 @@ class FlowScribeUI {
     // History elements
     this.historyList = document.getElementById('historyList');
     this.historyEmpty = document.getElementById('historyEmpty');
+    this.historyCount = document.getElementById('historyCount');
     this.clearHistoryBtn = document.getElementById('clearHistoryBtn');
+    this.showAllHistoryBtn = document.getElementById('showAllHistoryBtn');
+    this.historyRecordBtn = document.getElementById('historyRecordBtn');
 
     // Modals
     this.settingsModal = document.getElementById('settingsModal');
@@ -229,14 +200,7 @@ class FlowScribeUI {
     this.includeScreenshots = document.getElementById('includeScreenshots');
     this.aiFallbackNotice = document.getElementById('aiFallbackNotice');
     this.aiFallbackMessage = document.getElementById('aiFallbackMessage');
-    this.enableAIToggle = document.getElementById('enableAIToggle');
-    this.aiConfig = document.getElementById('aiConfig');
-    this.aiProvider = document.getElementById('aiProvider');
-    this.aiModel = document.getElementById('aiModel');
-    this.apiKey = document.getElementById('apiKey');
-    this.toggleApiKeyBtn = document.getElementById('toggleApiKeyBtn');
-    this.testApiKeyBtn = document.getElementById('testApiKeyBtn');
-    this.apiKeyStatus = document.getElementById('apiKeyStatus');
+    this.aiSettings = new AISettingsForm();
     this.dockInPageBtn = document.getElementById('dockInPageBtn');
     this.themeToggleBtn = document.getElementById('themeToggleBtn');
 
@@ -247,7 +211,7 @@ class FlowScribeUI {
     this.downloadPOMBtn = document.getElementById('downloadPOMBtn');
 
     // Actions list elements
-    this.actionsPanel = document.getElementById('actionsPanel');
+    this.actionsToolbar = document.getElementById('actionsToolbar');
     this.actionsList = document.getElementById('actionsList');
     this.actionsEmpty = document.getElementById('actionsEmpty');
     this.actionListCount = document.getElementById('actionListCount');
@@ -257,9 +221,7 @@ class FlowScribeUI {
     this.actionsFilterBar = document.getElementById('actionsFilterBar');
 
     // UI elements
-    this.toast = document.getElementById('toast');
-    this.toastMessage = document.getElementById('toastMessage');
-    this.loadingOverlay = document.getElementById('loadingOverlay');
+    this.loadingModal = document.getElementById('loadingModal');
     this.loadingMessage = document.getElementById('loadingMessage');
     this.stopGenerationBtn = document.getElementById('stopGenerationBtn');
 
@@ -272,11 +234,11 @@ class FlowScribeUI {
     // Tab navigation
     this.tabBtns.forEach(btn => {
       btn.addEventListener('click', () => this.switchTab(btn.dataset.tab));
+      btn.addEventListener('keydown', (e) => this.handleTabKeydown(e));
     });
 
-    // Framework grid buttons
-    this.frameworkBtns.forEach(btn => {
-      btn.addEventListener('click', () => this.selectFramework(btn.dataset.framework));
+    this.frameworkInputs.forEach(input => {
+      input.addEventListener('change', () => this.selectFramework(input.value));
     });
 
     // Control buttons
@@ -294,22 +256,20 @@ class FlowScribeUI {
     if (this.pickElementBtn) {
       this.pickElementBtn.addEventListener('click', () => this.startElementPicker());
     }
-    if (this.manualAssertionBtn) {
-      this.manualAssertionBtn.addEventListener('click', () => this.switchToManualMode());
-    }
     if (this.cancelPickerBtn) {
       this.cancelPickerBtn.addEventListener('click', () => this.cancelElementPicker());
     }
 
-    // Assertion type buttons
-    this.assertionTypeBtns.forEach(btn => {
-      btn.addEventListener('click', () => this.selectAssertionType(btn.dataset.type));
+    this.assertionTypeInputs.forEach(input => {
+      input.addEventListener('change', () => this.selectAssertionType(input.value));
     });
 
     // Assertion form buttons
-    if (this.addAssertionFormBtn) {
-      this.addAssertionFormBtn.addEventListener('click', () => this.addAssertion());
-    }
+    this.assertionForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.addAssertion();
+    });
+    this.elementSelector.addEventListener('input', () => this.updateAssertionEmphasis());
     if (this.clearAssertionFormBtn) {
       this.clearAssertionFormBtn.addEventListener('click', () => this.clearAssertionForm());
     }
@@ -318,40 +278,17 @@ class FlowScribeUI {
     if (this.clearHistoryBtn) {
       this.clearHistoryBtn.addEventListener('click', () => this.clearHistory());
     }
+    this.showAllHistoryBtn.addEventListener('click', () => {
+      this.showAllHistory = true;
+      this.renderHistory();
+    });
+    this.historyRecordBtn.addEventListener('click', () => this.switchTab('record', { focus: true }));
 
     // Settings modal
     this.settingsBtn.addEventListener('click', () => this.openSettings());
     this.closeSettingsBtn.addEventListener('click', () => this.closeSettings());
     this.saveSettingsBtn.addEventListener('click', () => this.saveSettings());
     this.resetSettingsBtn.addEventListener('click', () => this.resetSettings());
-
-    // AI toggle
-    this.enableAIToggle.addEventListener('change', () => this.toggleAIConfig());
-    this.aiProvider.addEventListener('change', () => {
-      this.updateModelOptions();
-      this.setKeyStatus('', '');            // provider changed → previous validation is stale
-      if (this.apiKey.value.trim().length >= 8) this.testApiKey();
-    });
-    this.aiModel.addEventListener('change', () => this.saveModelPreference());
-
-    // API key visibility toggle
-    if (this.toggleApiKeyBtn) {
-      this.toggleApiKeyBtn.addEventListener('click', () => this.toggleApiKeyVisibility());
-    }
-
-    // Test the API key on demand, and auto-test shortly after it's entered/pasted.
-    if (this.testApiKeyBtn) {
-      this.testApiKeyBtn.addEventListener('click', () => this.testApiKey());
-    }
-    if (this.apiKey) {
-      this.apiKey.addEventListener('input', () => {
-        clearTimeout(this._keyTestTimer);
-        this.setKeyStatus('', '');
-        if (this.apiKey.value.trim().length >= 8) {
-          this._keyTestTimer = setTimeout(() => this.testApiKey(), 800);
-        }
-      });
-    }
 
     // Open the in-page floating panel (the alternate UI) for the active tab.
     if (this.dockInPageBtn) {
@@ -366,6 +303,11 @@ class FlowScribeUI {
     // Stop an in-progress script generation.
     if (this.stopGenerationBtn) {
       this.stopGenerationBtn.addEventListener('click', () => this.stopGeneration());
+      // Esc on the progress dialog means the same as the button.
+      this.loadingModal.addEventListener('cancel', (e) => {
+        e.preventDefault();
+        this.stopGeneration();
+      });
     }
 
     // Script modal
@@ -413,18 +355,17 @@ class FlowScribeUI {
   }
 
   // ===== Tab Navigation =====
-  switchTab(tabId) {
-    // Update tab buttons
+  switchTab(tabId, { focus = false } = {}) {
     this.tabBtns.forEach(btn => {
       const isActive = btn.dataset.tab === tabId;
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-selected', String(isActive));
+      btn.tabIndex = isActive ? 0 : -1;
+      if (isActive && focus) btn.focus();
     });
 
-    // Update tab contents
     this.tabContents.forEach(content => {
-      const contentId = content.id.replace('tab-', '');
-      content.classList.toggle('active', contentId === tabId);
+      content.hidden = content.id !== `tab-${tabId}`;
     });
 
     this.currentTab = tabId;
@@ -437,17 +378,31 @@ class FlowScribeUI {
     }
   }
 
+  handleTabKeydown(event) {
+    const tabs = [...this.tabBtns];
+    const current = tabs.indexOf(event.currentTarget);
+    const target = {
+      ArrowRight: tabs[(current + 1) % tabs.length],
+      ArrowLeft: tabs[(current - 1 + tabs.length) % tabs.length],
+      Home: tabs[0],
+      End: tabs[tabs.length - 1]
+    }[event.key];
+    if (!target) return;
+    event.preventDefault();
+    this.switchTab(target.dataset.tab, { focus: true });
+  }
+
   // ===== Framework Selection =====
   selectFramework(framework) {
-    this.selectedFramework = framework;
-    this.frameworkSelect.value = framework;
-
-    // Update button states
-    this.frameworkBtns.forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.framework === framework);
-    });
-
+    this.setFramework(framework);
     this.saveFrameworkPreference();
+  }
+
+  setFramework(framework) {
+    this.selectedFramework = framework;
+    this.frameworkInputs.forEach(input => {
+      input.checked = input.value === framework;
+    });
   }
 
   // ===== Assertion Builder =====
@@ -464,19 +419,13 @@ class FlowScribeUI {
 
       this.isPickerActive = true;
       this.updatePickerUI();
-      this.showToast('Click any element on the page to select it', 'info');
 
     } catch (error) {
       Logger.error('Failed to start element picker:', error);
-      this.showToast('Failed to start element picker', 'error');
+      this.showToast('Could not start the picker on this page. Reload the page and try again.', 'error');
     }
   }
 
-  switchToManualMode() {
-    this.pickElementBtn.classList.remove('active');
-    this.manualAssertionBtn.classList.add('active');
-    this.cancelElementPicker();
-  }
 
   async cancelElementPicker() {
     try {
@@ -493,12 +442,15 @@ class FlowScribeUI {
   }
 
   updatePickerUI() {
-    if (this.pickerStatus) {
-      this.pickerStatus.style.display = this.isPickerActive ? 'flex' : 'none';
-    }
-    if (this.pickElementBtn) {
-      this.pickElementBtn.classList.toggle('active', this.isPickerActive);
-    }
+    this.pickerStatus.hidden = !this.isPickerActive;
+    this.pickElementBtn.hidden = this.isPickerActive;
+  }
+
+  // One primary action at a time: pick first, then add once there is a selector.
+  updateAssertionEmphasis() {
+    const hasSelector = this.elementSelector.value.trim() !== '';
+    this.pickElementBtn.classList.toggle('btn-primary', !hasSelector);
+    this.addAssertionFormBtn.classList.toggle('btn-primary', hasSelector);
   }
 
   handleElementPicked(elementData) {
@@ -532,64 +484,69 @@ class FlowScribeUI {
         this.assertionValue.value = elementData.value;
       }
 
-      this.showToast('Element selected! Configure your assertion.', 'success');
+      this.showAssertionErrors({});
+      this.updateAssertionEmphasis();
+      this.showToast('Element selected. Choose what to check.', 'success');
     }
   }
 
   selectAssertionType(type) {
     this.selectedAssertionType = type;
-
-    // Update button states
-    this.assertionTypeBtns.forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.type === type);
+    this.assertionTypeInputs.forEach(input => {
+      input.checked = input.value === type;
     });
-
-    // Show/hide relevant input fields
+    this.showAssertionErrors({});
     this.updateAssertionFormFields(type);
   }
 
   updateAssertionFormFields(type) {
-    // Hide all optional fields first
-    this.assertionValueGroup.style.display = 'none';
-    this.attributeNameGroup.style.display = 'none';
-    this.comparisonGroup.style.display = 'none';
+    // visible, hidden, enabled and disabled need no extra fields
+    const field = {
+      text: { label: 'Expected text', inputMode: 'text' },
+      value: { label: 'Expected value (leave empty to check for an empty field)', inputMode: 'text' },
+      attribute: { label: 'Expected attribute value', inputMode: 'text' },
+      count: { label: 'Expected number of elements', inputMode: 'numeric' }
+    }[type];
 
-    // Show relevant fields based on type
-    switch (type) {
-      case 'text':
-        this.assertionValueGroup.style.display = 'block';
-        this.assertionValueLabel.textContent = 'Expected Text';
-        this.assertionValue.placeholder = 'Enter expected text';
-        this.comparisonGroup.style.display = 'block';
-        break;
-      case 'value':
-        this.assertionValueGroup.style.display = 'block';
-        this.assertionValueLabel.textContent = 'Expected Value';
-        this.assertionValue.placeholder = 'Enter expected input value';
-        this.comparisonGroup.style.display = 'block';
-        break;
-      case 'attribute':
-        this.attributeNameGroup.style.display = 'block';
-        this.assertionValueGroup.style.display = 'block';
-        this.assertionValueLabel.textContent = 'Expected Attribute Value';
-        this.assertionValue.placeholder = 'Enter expected attribute value';
-        this.comparisonGroup.style.display = 'block';
-        break;
-      case 'count':
-        this.assertionValueGroup.style.display = 'block';
-        this.assertionValueLabel.textContent = 'Expected Count';
-        this.assertionValue.placeholder = 'Enter expected number of elements';
-        break;
-      // visible, hidden, enabled, disabled don't need extra fields
+    this.assertionValueGroup.hidden = !field;
+    this.attributeNameGroup.hidden = type !== 'attribute';
+    this.comparisonGroup.hidden = !field || type === 'count';
+    if (field) {
+      this.assertionValueLabel.textContent = field.label;
+      this.assertionValue.inputMode = field.inputMode;
     }
+  }
+
+  /** Show each message under its field, and move focus to the first one. */
+  showAssertionErrors(errors) {
+    const fields = {
+      selector: this.elementSelector,
+      attributeName: this.attributeName,
+      value: this.assertionValue
+    };
+    let firstInvalid = null;
+    Object.entries(fields).forEach(([name, input]) => {
+      const message = errors[name] || '';
+      const errorEl = document.getElementById(`${input.id}Error`);
+      errorEl.textContent = message;
+      errorEl.hidden = !message;
+      input.setAttribute('aria-invalid', String(Boolean(message)));
+      if (message && !firstInvalid) firstInvalid = input;
+    });
+    firstInvalid?.focus();
   }
 
   addAssertion() {
     const selector = this.elementSelector.value.trim();
-    if (!selector) {
-      this.showToast('Please enter an element selector', 'error');
-      return;
-    }
+    const errors = validateAssertion({
+      selector,
+      type: this.selectedAssertionType,
+      value: this.assertionValue.value.trim(),
+      attributeName: this.attributeName.value.trim(),
+      comparison: this.comparisonType.value
+    });
+    this.showAssertionErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
     const assertion = {
       id: Date.now(),
@@ -603,11 +560,9 @@ class FlowScribeUI {
     };
 
     this.assertions.push(assertion);
-    this.saveAssertions();
-    this.renderAssertionsList();
-    this.updateAssertionCount();
+    this.commitAssertions();
     this.clearAssertionForm();
-    this.showToast('Assertion added!', 'success');
+    this.showToast('Assertion added', 'success');
   }
 
   clearAssertionForm() {
@@ -615,47 +570,48 @@ class FlowScribeUI {
     this.assertionValue.value = '';
     if (this.attributeName) this.attributeName.value = '';
     if (this.comparisonType) this.comparisonType.value = 'equals';
+    this.showAssertionErrors({});
+    this.updateAssertionEmphasis();
   }
 
   deleteAssertion(id) {
-    this.assertions = this.assertions.filter(a => a.id !== id);
+    const index = this.assertions.findIndex(a => a.id === id);
+    if (index === -1) return;
+    const [removed] = this.assertions.splice(index, 1);
+    this.commitAssertions();
+    this.showUndoToast('Assertion deleted', () => {
+      this.assertions = restoreAt(this.assertions, removed, index);
+      this.commitAssertions();
+    });
+  }
+
+  commitAssertions() {
     this.saveAssertions();
     this.renderAssertionsList();
     this.updateAssertionCount();
-    this.showToast('Assertion deleted', 'success');
   }
 
   renderAssertionsList() {
     if (!this.assertionsList) return;
 
-    if (this.assertions.length === 0) {
-      this.assertionsList.style.display = 'none';
-      if (this.assertionsEmpty) this.assertionsEmpty.style.display = 'block';
-      if (this.assertionListCount) this.assertionListCount.textContent = '0';
-      return;
-    }
+    const isEmpty = this.assertions.length === 0;
+    this.assertionsList.hidden = isEmpty;
+    this.assertionsEmpty.hidden = !isEmpty;
+    this.assertionListCount.textContent = this.assertions.length;
 
-    this.assertionsList.style.display = 'block';
-    if (this.assertionsEmpty) this.assertionsEmpty.style.display = 'none';
-    if (this.assertionListCount) this.assertionListCount.textContent = this.assertions.length;
-
-    this.assertionsList.innerHTML = this.assertions.map(assertion => `
-      <li data-id="${assertion.id}">
+    this.assertionsList.innerHTML = this.assertions.map(assertion => {
+      const selector = escapeHtml(assertion.selector);
+      const summary = escapeHtml(this.describeAssertion(assertion));
+      return `
+      <li>
         <div class="assertion-info">
-          <span class="assertion-type-badge">${escapeHtml(assertion.type)}</span>
-          <span class="assertion-selector">${escapeHtml(assertion.selector)}</span>
-          ${assertion.value ? `<span class="assertion-value">= "${escapeHtml(assertion.value.substring(0, 20))}${assertion.value.length > 20 ? '...' : ''}"</span>` : ''}
+          <span class="assertion-summary truncate" title="${summary}">${summary}</span>
+          <code class="truncate" title="${selector}">${selector}</code>
         </div>
-        <div class="assertion-actions">
-          <button class="btn-icon-only delete-assertion" data-id="${assertion.id}" title="Delete">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
-          </button>
-        </div>
+        <button type="button" class="btn btn-icon delete-assertion" data-id="${assertion.id}" title="Delete" aria-label="Delete assertion on ${selector}">${icon('trash')}</button>
       </li>
-    `).join('');
+    `;
+    }).join('');
 
     // Add delete event listeners
     this.assertionsList.querySelectorAll('.delete-assertion').forEach(btn => {
@@ -664,6 +620,19 @@ class FlowScribeUI {
         this.deleteAssertion(id);
       });
     });
+  }
+
+  describeAssertion({ type, value, attributeName, comparison }) {
+    const verb = {
+      equals: 'equals', contains: 'contains', startsWith: 'starts with', endsWith: 'ends with', matches: 'matches'
+    }[comparison] || 'equals';
+    switch (type) {
+      case 'text': return `Text ${verb} "${value ?? ''}"`;
+      case 'value': return `Value ${verb} "${value ?? ''}"`;
+      case 'attribute': return `${attributeName ?? 'Attribute'} ${verb} "${value ?? ''}"`;
+      case 'count': return `Count is ${value ?? ''}`;
+      default: return `Is ${type}`;
+    }
   }
 
   async saveAssertions() {
@@ -688,7 +657,7 @@ class FlowScribeUI {
 
   updateAssertionCount() {
     if (this.assertionCountEl) {
-      this.assertionCountEl.textContent = this.assertions.length;
+      this.assertionCountEl.textContent = pluralize(this.assertions.length, 'assertion');
     }
   }
 
@@ -699,9 +668,7 @@ class FlowScribeUI {
   }
 
   updateQuickAssertionVisibility() {
-    if (this.quickAssertion) {
-      this.quickAssertion.style.display = this.isRecording ? 'flex' : 'none';
-    }
+    this.addAssertionBtn.hidden = !this.isRecording;
   }
 
   // ===== History Management =====
@@ -719,69 +686,42 @@ class FlowScribeUI {
   renderHistory() {
     if (!this.historyList) return;
 
-    if (this.history.length === 0) {
-      this.historyList.style.display = 'none';
-      if (this.historyEmpty) this.historyEmpty.style.display = 'block';
-      return;
-    }
+    const total = this.history.length;
+    const visible = this.showAllHistory ? this.history : this.history.slice(0, HISTORY_PREVIEW_COUNT);
 
-    this.historyList.style.display = 'block';
-    if (this.historyEmpty) this.historyEmpty.style.display = 'none';
+    this.historyCount.textContent = total;
+    this.historyList.hidden = total === 0;
+    this.clearHistoryBtn.hidden = total === 0;
+    this.historyEmpty.hidden = total > 0;
+    this.showAllHistoryBtn.hidden = visible.length === total;
+    this.showAllHistoryBtn.textContent = `Show all ${total} recordings`;
 
-    this.historyList.innerHTML = this.history.slice(0, 20).map(session => {
+    this.historyList.innerHTML = visible.map(session => {
       const date = new Date(session.timestamp || session.startTime);
-      const formattedDate = date.toLocaleDateString();
-      const formattedTime = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const when = date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
       const actionCount = session.actions?.length || session.actionCount || 0;
+      const id = escapeHtml(session.id);
+      const url = escapeHtml(this.formatUrlForDisplay(session.url));
 
       return `
-        <li data-session-id="${session.id}">
-          <div class="history-info">
-            <div class="history-url">${escapeHtml(this.formatUrlForDisplay(session.url))}</div>
-            <div class="history-meta">
-              <span>${formattedDate} ${formattedTime}</span>
-              <span>${actionCount} actions</span>
-            </div>
-          </div>
-          <div class="history-actions">
-            <button class="btn-icon-only load-session" data-id="${session.id}" title="Load">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-              </svg>
-            </button>
-            <button class="btn-icon-only delete-session" data-id="${session.id}" title="Delete">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-              </svg>
-            </button>
-          </div>
+        <li>
+          <button type="button" class="history-open" data-id="${id}">
+            <span class="history-info">
+              <span class="history-url truncate" title="${escapeHtml(session.url)}">${url}</span>
+              <span class="history-meta">${escapeHtml(when)}, ${pluralize(actionCount, 'action')}</span>
+            </span>
+            <span class="history-cta">Open</span>
+          </button>
+          <button type="button" class="btn btn-icon delete-session" data-id="${id}" title="Delete" aria-label="Delete recording of ${url}">${icon('trash')}</button>
         </li>
       `;
     }).join('');
 
-    // Add event listeners
-    this.historyList.querySelectorAll('.load-session').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.loadSession(btn.dataset.id);
-      });
+    this.historyList.querySelectorAll('.history-open').forEach(btn => {
+      btn.addEventListener('click', () => this.loadSession(btn.dataset.id));
     });
-
     this.historyList.querySelectorAll('.delete-session').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.deleteSession(btn.dataset.id);
-      });
-    });
-
-    // Click on row to load session
-    this.historyList.querySelectorAll('li').forEach(li => {
-      li.addEventListener('click', () => {
-        this.loadSession(li.dataset.sessionId);
-      });
+      btn.addEventListener('click', () => this.deleteSession(btn.dataset.id));
     });
   }
 
@@ -790,9 +730,9 @@ class FlowScribeUI {
     try {
       const urlObj = new URL(url);
       const path = urlObj.pathname === '/' ? '' : urlObj.pathname;
-      return `${urlObj.hostname}${path}`.substring(0, 50);
+      return `${urlObj.host}${path}`;
     } catch {
-      return url.substring(0, 50);
+      return url;
     }
   }
 
@@ -802,54 +742,52 @@ class FlowScribeUI {
       this.showToast('Session not found', 'error');
       return;
     }
+    if (this.isRecording) {
+      this.showToast('Stop the current recording before opening another one.', 'error');
+      return;
+    }
 
     this.currentSession = session;
-    this.actions = session.actions || [];
-    this.switchTab('record');
+    this.actions = [...(session.actions || [])];
+    this.switchTab('record', { focus: true });
     this.updateUI();
-    this.showToast(`Loaded session with ${this.actions.length} actions`, 'success');
+    this.showToast(`Opened recording with ${pluralize(this.actions.length, 'action')}`, 'success');
   }
 
   async deleteSession(sessionId) {
-    if (!confirm('Delete this recording session?')) return;
+    const index = this.history.findIndex(s => s.id === sessionId);
+    if (index === -1) return;
+    const [removed] = this.history.splice(index, 1);
+    await this.commitHistory();
+    this.showUndoToast('Recording deleted', () => {
+      this.history = restoreAt(this.history, removed, index);
+      return this.commitHistory();
+    });
+  }
 
-    this.history = this.history.filter(s => s.id !== sessionId);
-    await chrome.storage.local.set({ recordingHistory: this.history });
+  async commitHistory() {
     this.renderHistory();
-    this.showToast('Session deleted', 'success');
+    try {
+      await chrome.storage.local.set({ recordingHistory: this.history });
+    } catch (error) {
+      Logger.error('Failed to save history:', error);
+      this.showToast('Could not save the change to your history.', 'error');
+    }
   }
 
   async clearHistory() {
-    if (!confirm('Clear all recording history? This cannot be undone.')) return;
+    const confirmed = await confirmDialog({
+      title: 'Clear all history?',
+      message: `This deletes ${pluralize(this.history.length, 'recording')}. You cannot undo it.`,
+      confirmLabel: 'Clear history',
+      danger: true
+    });
+    if (!confirmed) return;
 
     this.history = [];
-    await chrome.storage.local.set({ recordingHistory: [] });
-    this.renderHistory();
+    this.showAllHistory = false;
+    await this.commitHistory();
     this.showToast('History cleared', 'success');
-  }
-
-  // ===== API Key Visibility Toggle =====
-  toggleApiKeyVisibility() {
-    const isPassword = this.apiKey.type === 'password';
-    this.apiKey.type = isPassword ? 'text' : 'password';
-
-    // Update icon
-    const icon = this.toggleApiKeyBtn.querySelector('svg');
-    if (icon) {
-      if (isPassword) {
-        // Show "hidden" icon
-        icon.innerHTML = `
-          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-          <line x1="1" y1="1" x2="23" y2="23"></line>
-        `;
-      } else {
-        // Show "visible" icon
-        icon.innerHTML = `
-          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-          <circle cx="12" cy="12" r="3"></circle>
-        `;
-      }
-    }
   }
 
   // ===== Settings Management =====
@@ -873,8 +811,9 @@ class FlowScribeUI {
       selectedFramework: 'playwright',
       enableAI: false,
       aiProvider: 'openai',
-      aiModel: 'gpt-4.1-mini',
-      apiKey: '',
+      aiModel: '',
+      apiKeys: {},
+      customBaseUrl: '',
       enableNetworkRecording: true,
       enablePOMGeneration: true,
     };
@@ -882,29 +821,14 @@ class FlowScribeUI {
 
   applySettings() {
     // Apply framework setting
-    this.selectedFramework = this.settings.selectedFramework || 'playwright';
-    this.frameworkSelect.value = this.selectedFramework;
-    this.frameworkBtns.forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.framework === this.selectedFramework);
-    });
+    this.setFramework(this.settings.selectedFramework || 'playwright');
 
     // Apply enhanced settings
     if (this.enableNetworkRecording) this.enableNetworkRecording.checked = this.settings.enableNetworkRecording !== false;
     if (this.enablePOMGeneration) this.enablePOMGeneration.checked = this.settings.enablePOMGeneration !== false;
     if (this.includeScreenshots) this.includeScreenshots.checked = this.settings.includeScreenshots || false;
 
-    // Apply AI settings
-    if (this.enableAIToggle) this.enableAIToggle.checked = this.settings.enableAI || false;
-    if (this.aiProvider) this.aiProvider.value = this.settings.aiProvider || 'openai';
-    if (this.apiKey) this.apiKey.value = this.settings.apiKey || '';
-    // Update model options and set selected model
-    this.updateModelOptions();
-    if (this.aiModel && this.settings.aiModel) {
-      this.aiModel.value = this.settings.aiModel;
-    }
-
-    // Toggle AI config visibility
-    this.toggleAIConfig();
+    this.aiSettings.load(this.settings);
   }
 
   async loadCurrentState() {
@@ -913,14 +837,10 @@ class FlowScribeUI {
 
       if (response && response.success && response.session) {
         this.currentSession = response.session;
-        this.isRecording = response.session.status === 'recording';
-        this.isPaused = response.session.status === 'paused';
+        Object.assign(this, getSessionFlags(response.session.status));
         this.actions = response.session.actions || [];
 
-        if (this.isRecording) {
-          this.recordingStartTime = response.session.startTime;
-          this.startDurationTimer();
-        }
+        if (this.isRecording) this.startDurationTimer();
       }
     } catch (error) {
       Logger.error('Failed to load current state:', error);
@@ -931,86 +851,109 @@ class FlowScribeUI {
     this.updateStatus();
     this.updateStats();
     this.updateButtons();
-    this.updateSessionCard();
+    this.updateSessionInfo();
     this.updateActionsList();
     this.updateQuickAssertionVisibility();
     this.updateAssertionCount();
   }
 
-  updateStatus() {
-    this.statusDot.className = 'status-dot';
+  getView() {
+    return getRecorderView({
+      isRecording: this.isRecording,
+      isPaused: this.isPaused,
+      actionCount: this.actions.length
+    });
+  }
 
-    if (this.isRecording && !this.isPaused) {
-      this.statusDot.classList.add('recording');
-      this.statusText.textContent = 'Recording...';
-    } else if (this.isPaused) {
-      this.statusDot.classList.add('paused');
-      this.statusText.textContent = 'Paused';
-    } else if (this.actions.length > 0) {
-      this.statusText.textContent = 'Recording complete';
-    } else {
-      this.statusText.textContent = 'Ready to record';
-    }
+  updateStatus() {
+    const { state, label } = this.getView();
+    // The dot marks one real state: this page is being recorded right now.
+    this.statusDot.hidden = state !== 'recording';
+    if (this.statusText.textContent !== label) this.statusText.textContent = label;
   }
 
   updateStats() {
-    this.actionCount.textContent = this.actions.length.toString();
+    this.actionCount.textContent = pluralize(this.actions.length, 'action');
+    this.updateDuration();
   }
 
+  updateDuration() {
+    this.duration.textContent = formatDuration(getElapsed(this.currentSession));
+  }
+
+  /** Show only the buttons that apply now, with the main one first. */
   updateButtons() {
-    this.startRecordingBtn.disabled = this.isRecording;
-    this.pauseRecordingBtn.disabled = !this.isRecording;
-    this.stopRecordingBtn.disabled = !this.isRecording && !this.isPaused;
-    this.generateScriptBtn.disabled = this.actions.length === 0;
+    const { state, buttons } = this.getView();
+    if (this.recorderControls.dataset.state === state) return;
+    this.recorderControls.dataset.state = state;
 
-    // Update pause button text
-    if (this.pauseRecordingBtn) {
-      const svg = this.pauseRecordingBtn.querySelector('svg');
-      const text = this.isPaused ? 'Resume' : 'Pause';
-      this.pauseRecordingBtn.innerHTML = '';
-      if (svg) this.pauseRecordingBtn.appendChild(svg);
-      this.pauseRecordingBtn.appendChild(document.createTextNode(text));
-    }
+    const hadFocus = this.recorderControls.contains(document.activeElement);
+    const elements = {
+      start: this.startRecordingBtn,
+      stop: this.stopRecordingBtn,
+      pause: this.pauseRecordingBtn,
+      resume: this.pauseRecordingBtn,
+      generate: this.generateScriptBtn
+    };
+    Object.values(elements).forEach(btn => { btn.hidden = true; });
+
+    buttons.forEach((name, index) => {
+      const btn = elements[name];
+      btn.hidden = false;
+      btn.classList.toggle('btn-primary', index === 0 && name !== 'stop');
+      btn.classList.toggle('btn-danger', index === 0 && name === 'stop');
+      this.recorderControls.append(btn);
+    });
+
+    this.setButtonLabel(this.pauseRecordingBtn, state === 'paused' ? 'Resume' : 'Pause');
+    this.pauseRecordingBtn.querySelector('use').setAttribute('href', state === 'paused' ? '#i-play' : '#i-pause');
+    this.setButtonLabel(this.startRecordingBtn, state === 'complete' ? 'Record again' : 'Start recording');
+    if (hadFocus) elements[buttons[0]].focus();
   }
 
-  updateSessionCard() {
-    if (this.currentSession && this.currentSession.url) {
-      try {
-        const url = new URL(this.currentSession.url);
-        this.sessionTitle.textContent = this.generateSessionTitle(url);
-        this.sessionUrl.textContent = this.currentSession.url;
-        this.sessionCard.style.display = 'block';
-      } catch (error) {
-        this.sessionCard.style.display = 'none';
-      }
-    } else {
-      this.sessionCard.style.display = 'none';
-    }
+  setButtonLabel(button, label) {
+    button.querySelector('.btn-label').textContent = label;
   }
 
-  generateSessionTitle(url) {
-    const hostname = url.hostname.replace('www.', '');
-    const path = url.pathname;
+  setBusy(button, isBusy) {
+    button.setAttribute('aria-busy', String(isBusy));
+    button.disabled = isBusy;
+  }
 
-    if (path && path !== '/') {
-      const pathParts = path.split('/').filter(part => part);
-      if (pathParts.length > 0) {
-        return pathParts[pathParts.length - 1].replace(/[-_]/g, ' ');
-      }
-    }
-
-    return hostname.split('.')[0];
+  updateSessionInfo() {
+    const url = this.currentSession?.url;
+    this.sessionUrl.hidden = !url;
+    this.sessionUrl.textContent = url ? this.formatUrlForDisplay(url) : '';
+    this.sessionUrl.title = url || '';
   }
 
   startDurationTimer() {
-    if (this.durationTimer) clearInterval(this.durationTimer);
-
+    this.stopDurationTimer();
     this.durationTimer = setInterval(() => {
-      if (this.recordingStartTime && this.isRecording && !this.isPaused) {
-        const elapsed = Date.now() - this.recordingStartTime;
-        this.duration.textContent = this.formatDuration(elapsed);
-      }
-    }, 1000);
+      if (!this.isRecording || this.isPaused) return;
+      this.updateDuration();
+      this.refreshLiveActions();
+    }, LIVE_REFRESH_MS);
+  }
+
+  // The recorder writes to the background session, so pull new actions in while
+  // this panel stays open. Existing rows keep their ids and on/off state.
+  async refreshLiveActions() {
+    const knownCount = this.actions.length;
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'GET_CURRENT_SESSION' });
+      const session = response?.session;
+      if (!session || session.id !== this.currentSession?.id || !this.isRecording) return;
+      // The list was edited while the request was in flight; the next tick catches up.
+      if (this.actions.length !== knownCount) return;
+      const added = (session.actions || []).slice(knownCount);
+      const changed = applyNewerValues(this.actions, session.actions || []);
+      if (added.length === 0 && !changed) return;
+      this.actions.push(...added);
+      this.updateUI();
+    } catch (error) {
+      Logger.warn('Could not refresh live actions:', error);
+    }
   }
 
   stopDurationTimer() {
@@ -1020,18 +963,10 @@ class FlowScribeUI {
     }
   }
 
-  formatDuration(ms) {
-    const seconds = Math.floor(ms / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-
-    return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
-  }
-
   // ===== Recording Controls =====
   async startRecording() {
     try {
-      this.showLoading('Starting recording...');
+      this.setBusy(this.startRecordingBtn, true);
 
       const [currentTab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
@@ -1055,22 +990,25 @@ class FlowScribeUI {
 
       this.isRecording = true;
       this.isPaused = false;
-      this.currentSession = { id: response.sessionId, status: 'recording', url: currentTab.url };
+      this.currentSession = {
+        id: response.sessionId, status: 'recording', url: currentTab.url, title: currentTab.title, startTime: Date.now()
+      };
       this.actions = [];
-      this.recordingStartTime = Date.now();
+      this.disabledActionIds.clear();
+      this.hiddenActionTypes.clear();
 
       this.updateUI();
       this.startDurationTimer();
-      this.hideLoading();
-      this.showToast('Recording started! Interact with the page.', 'success');
+      this.showToast('Recording. Use the page as you normally would.', 'success');
 
       // Close popup (or minimize panel) so the recording pill is visible on the web page
       this.closeUI();
 
     } catch (error) {
-      this.hideLoading();
-      this.showToast(`Error: ${error.message}`, 'error');
+      this.showToast(`Could not start recording. ${error.message}`, 'error');
       Logger.error('Failed to start recording:', error);
+    } finally {
+      this.setBusy(this.startRecordingBtn, false);
     }
   }
 
@@ -1085,20 +1023,24 @@ class FlowScribeUI {
       }
 
       this.isPaused = !this.isPaused;
+      if (this.currentSession) {
+        this.currentSession.status = this.isPaused ? 'paused' : 'recording';
+        if (this.isPaused) this.currentSession.pausedTime = Date.now();
+      }
       this.updateUI();
 
       const action = this.isPaused ? 'paused' : 'resumed';
       this.showToast(`Recording ${action}`, 'info');
 
     } catch (error) {
-      this.showToast(`Error: ${error.message}`, 'error');
+      this.showToast(error.message, 'error');
       Logger.error('Failed to pause recording:', error);
     }
   }
 
   async stopRecording() {
     try {
-      this.showLoading('Stopping recording...');
+      this.setBusy(this.stopRecordingBtn, true);
 
       const response = await chrome.runtime.sendMessage({ type: 'STOP_RECORDING_SESSION' });
 
@@ -1109,20 +1051,20 @@ class FlowScribeUI {
       this.isRecording = false;
       this.isPaused = false;
       this.currentSession = response.session;
-      this.actions = response.session.actions || [];
+      this.actions = [...(response.session.actions || [])];
 
       // Add to history
       await this.addToHistory(response.session);
 
       this.updateUI();
       this.stopDurationTimer();
-      this.hideLoading();
-      this.showToast(`Recording complete! ${this.actions.length} actions captured.`, 'success');
+      this.showToast(`Recording saved with ${pluralize(this.actions.length, 'action')}`, 'success');
 
     } catch (error) {
-      this.hideLoading();
-      this.showToast(`Error: ${error.message}`, 'error');
+      this.showToast(`Could not stop recording. ${error.message}`, 'error');
       Logger.error('Failed to stop recording:', error);
+    } finally {
+      this.setBusy(this.stopRecordingBtn, false);
     }
   }
 
@@ -1132,6 +1074,8 @@ class FlowScribeUI {
       url: session.url,
       title: session.title,
       timestamp: session.startTime || Date.now(),
+      startTime: session.startTime,
+      endTime: session.endTime,
       actionCount: session.actions?.length || 0,
       actions: session.actions
     };
@@ -1146,20 +1090,21 @@ class FlowScribeUI {
   async generateScript() {
     const enabledActions = this.getEnabledActions();
     if (enabledActions.length === 0) {
-      this.showToast('No actions to generate script from', 'error');
+      this.showToast('No actions are selected. Turn on at least one action or type.', 'error');
       return;
     }
 
-    if (this.settings.enableAI && this.settings.apiKey) {
+    if (isAIReady(this.settings)) {
       const confirmed = await this.confirmAIUsage();
       if (!confirmed) return;
     }
 
     try {
-      const providerName = this.settings.enableAI ? ` with ${this.settings.aiProvider || 'AI'}` : '';
       this._generationCancelled = false;
-      this.showLoading(`Generating script${providerName}...`);
-      if (this.stopGenerationBtn) this.stopGenerationBtn.style.display = 'inline-flex';
+      this.loadingMessage.textContent = this.settings.enableAI
+        ? `Generating script with ${getProviderName(this.settings)}`
+        : 'Generating script';
+      this.loadingModal.showModal();
 
       const response = await chrome.runtime.sendMessage({
         type: 'GENERATE_SCRIPT',
@@ -1193,22 +1138,22 @@ class FlowScribeUI {
       if (showAIFallback && this.aiFallbackMessage) {
         const reasons = {
           validation_failed: 'AI output failed validation',
+          assertions_missing: 'The AI left out one or more of your assertions',
           api_error: 'AI API error',
           empty_response: 'AI returned empty response',
           not_configured: 'AI not configured'
         };
-        this.aiFallbackMessage.textContent = `AI generation failed (${reasons[response.fallbackReason] || 'unknown'}) — using template output.`;
+        const reason = reasons[response.fallbackReason] || 'AI generation failed';
+        const detail = response.fallbackDetail ? ` (${response.fallbackDetail})` : '';
+        this.aiFallbackMessage.textContent = `${reason}${detail}, so this script was made from the built-in template.`;
       }
 
+      this.loadingModal.close();
       this.displayScript(response.script, showAIFallback, response.pomFiles || []);
-      this.hideLoading();
-
-      const enhancementText = (this.settings.enableAI && aiActuallyUsed) ? 'AI-enhanced ' : '';
-      this.showToast(`${enhancementText}Script generated!`, 'success');
 
     } catch (error) {
-      this.hideLoading();
-      this.showToast(`Error: ${error.message}`, 'error');
+      this.loadingModal.close();
+      this.showToast(`Could not generate the script. ${error.message}`, 'error');
       Logger.error('Failed to generate script:', error);
     }
   }
@@ -1216,28 +1161,25 @@ class FlowScribeUI {
   displayScript(script, showAIFallback = false, pomFiles = []) {
     this.generatedScriptContent = script;
     this.pomFilesData = pomFiles;
-    if (this.aiFallbackNotice) {
-      this.aiFallbackNotice.style.display = showAIFallback ? 'flex' : 'none';
-    }
-    if (this.downloadPOMBtn) {
-      this.downloadPOMBtn.style.display = pomFiles.length > 0 ? 'inline-flex' : 'none';
-    }
+    this.aiFallbackNotice.hidden = !showAIFallback;
+    this.downloadPOMBtn.hidden = pomFiles.length === 0;
+    this.downloadPOMBtn.textContent = `Page objects (${pomFiles.length})`;
     const language = this.getLanguageForFramework(this.selectedFramework);
 
     this.scriptContent.textContent = script;
     this.scriptContent.className = `language-${language}`;
     this.scriptContent.parentElement.className = `script-content line-numbers language-${language}`;
 
-    if (window.Prism) {
-      Prism.highlightElement(this.scriptContent);
-    }
-
     // Run validation and render results
     const enabledActions = this.getEnabledActions();
     const validation = this.validateScript(script, this.selectedFramework, enabledActions);
     this.renderValidationResults(validation);
 
-    this.scriptModal.style.display = 'flex';
+    // Line numbers are measured on screen, so highlight after opening.
+    this.scriptModal.showModal();
+    if (window.Prism) {
+      Prism.highlightElement(this.scriptContent);
+    }
   }
 
   validateScript(script, framework, actions) {
@@ -1293,7 +1235,7 @@ class FlowScribeUI {
       status: stepCount > 0 ? 'pass' : 'fail',
       label: stepCount > 0
         ? `${stepCount} test steps generated from ${totalRecorded} recorded events`
-        : 'No test steps generated — check framework selection'
+        : 'No test steps generated. Check the selected framework'
     });
 
     const overall = checks.some(c => c.status === 'fail') ? 'fail' : (checks.some(c => c.status === 'warn') ? 'warn' : 'pass');
@@ -1304,19 +1246,14 @@ class FlowScribeUI {
     const container = document.getElementById('validationSummary');
     if (!container) return;
 
-    const icons = {
-      pass: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
-      warn: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
-      fail: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>'
-    };
+    const icons = { pass: 'check', warn: 'warn', fail: 'error' };
 
     container.innerHTML = validation.checks.map(check =>
       `<div class="validation-row validation-${check.status}">
-        <span class="validation-icon">${icons[check.status]}</span>
-        <span class="validation-label">${check.label}</span>
+        ${icon(icons[check.status])}
+        <span>${escapeHtml(check.label)}</span>
       </div>`
     ).join('');
-    container.style.display = 'flex';
   }
 
   getLanguageForFramework(framework) {
@@ -1332,15 +1269,16 @@ class FlowScribeUI {
   async copyScript() {
     try {
       await navigator.clipboard.writeText(this.scriptContent.textContent);
-      this.showToast('Script copied to clipboard!', 'success');
+      this.showToast('Script copied', 'success');
     } catch (error) {
       const textArea = document.createElement('textarea');
       textArea.value = this.scriptContent.textContent;
-      document.body.appendChild(textArea);
+      // Inside the dialog: the rest of the page is inert while it is open.
+      this.scriptModal.appendChild(textArea);
       textArea.select();
       document.execCommand('copy');
-      document.body.removeChild(textArea);
-      this.showToast('Script copied to clipboard!', 'success');
+      textArea.remove();
+      this.showToast('Script copied', 'success');
     }
   }
 
@@ -1364,18 +1302,18 @@ class FlowScribeUI {
     const ext = this.getFileExtension(this.selectedFramework);
     const filename = `flowscribe-test-${this.selectedFramework}.${ext}`;
     this.downloadFile(this.generatedScriptContent, filename, 'text/plain');
-    this.showToast('Script downloaded!', 'success');
+    this.showToast('Script downloaded', 'success');
   }
 
   downloadPOMFiles() {
     if (!this.pomFilesData || this.pomFilesData.length === 0) {
-      this.showToast('No POM files to download', 'error');
+      this.showToast('No page objects to download', 'error');
       return;
     }
     for (const { filename, code } of this.pomFilesData) {
       this.downloadFile(code, filename, 'text/plain');
     }
-    this.showToast(`Downloaded ${this.pomFilesData.length} POM file(s)!`, 'success');
+    this.showToast(`Downloaded ${pluralize(this.pomFilesData.length, 'page object file')}`, 'success');
   }
 
   getFileExtension(framework) {
@@ -1388,148 +1326,54 @@ class FlowScribeUI {
     return extensions[framework] || 'js';
   }
 
-  async confirmAIUsage() {
-    const providerName = {
-      openai: 'OpenAI',
-      anthropic: 'Anthropic',
-      google: 'Google AI'
-    }[this.settings.aiProvider] || this.settings.aiProvider;
-
-    const message = `This will send your recorded actions to ${providerName} for AI-enhanced script generation. API charges may apply. Continue?`;
-    return confirm(message);
+  confirmAIUsage() {
+    const provider = getProviderName(this.settings);
+    return confirmDialog({
+      title: `Send actions to ${provider}?`,
+      message: `Your recorded actions${this.settings.includeScreenshots ? ' and page screenshots' : ''} will be sent to ${provider} to write the script. API charges may apply.`,
+      confirmLabel: 'Send and generate'
+    });
   }
 
   // ===== Settings Modal =====
   openSettings() {
-    this.settingsModal.style.display = 'flex';
+    this.aiSettings.load(this.settings);
+    this.settingsModal.showModal();
   }
 
   closeSettings() {
-    this.settingsModal.style.display = 'none';
+    this.settingsModal.close();
   }
 
   closeScriptModal() {
-    this.scriptModal.style.display = 'none';
-  }
-
-  toggleAIConfig() {
-    const isEnabled = this.enableAIToggle.checked;
-    this.aiConfig.style.display = isEnabled ? 'block' : 'none';
-
-    const aiWarning = document.getElementById('aiWarning');
-    if (aiWarning) {
-      aiWarning.style.display = isEnabled ? 'flex' : 'none';
-    }
-
-    if (isEnabled && this.aiModel.options.length <= 1) {
-      this.updateModelOptions();
-    }
-  }
-
-  updateModelOptions() {
-    const provider = this.aiProvider.value;
-    const models = this.modelOptions[provider] || [];
-
-    while (this.aiModel.firstChild) {
-      this.aiModel.removeChild(this.aiModel.firstChild);
-    }
-
-    models.forEach(model => {
-      const option = document.createElement('option');
-      option.value = model.value;
-      option.textContent = model.label;
-      this.aiModel.appendChild(option);
-    });
-
-    if (models.length > 0 && !this.settings.aiModel) {
-      this.aiModel.value = models[0].value;
-    } else if (this.settings.aiModel) {
-      this.aiModel.value = this.settings.aiModel;
-    }
-  }
-
-  saveModelPreference() {
-    this.settings.aiModel = this.aiModel.value;
-    chrome.runtime.sendMessage({
-      type: 'UPDATE_SETTINGS',
-      settings: { aiModel: this.aiModel.value }
-    });
-  }
-
-  setKeyStatus(message, kind) {
-    if (!this.apiKeyStatus) return;
-    this.apiKeyStatus.textContent = message || '';
-    this.apiKeyStatus.className = 'api-key-status' + (kind ? ` is-${kind}` : '');
-    this.apiKeyStatus.style.display = message ? 'block' : 'none';
-  }
-
-  // Validate the entered key against the provider and, on success, populate the
-  // model dropdown from the provider's live list (newest first, auto-selected).
-  async testApiKey() {
-    const provider = this.aiProvider.value;
-    const apiKey = this.apiKey.value.trim();
-    if (apiKey.length < 8) {
-      this.setKeyStatus('Enter a valid API key first.', 'invalid');
-      return;
-    }
-    this.setKeyStatus('Checking key…', 'checking');
-    if (this.testApiKeyBtn) this.testApiKeyBtn.disabled = true;
-    try {
-      const res = await chrome.runtime.sendMessage({ type: 'TEST_API_KEY', data: { provider, apiKey } });
-      if (res && res.valid) {
-        const count = (res.models || []).length;
-        if (count) this.applyLiveModels(res.models);
-        this.setKeyStatus(`✓ Key valid — ${count} model${count === 1 ? '' : 's'} available (latest selected).`, 'valid');
-      } else {
-        this.setKeyStatus(`✗ ${res?.error || 'Key validation failed.'}`, 'invalid');
-      }
-    } catch (e) {
-      this.setKeyStatus(`✗ ${e.message || 'Could not reach the provider.'}`, 'invalid');
-    } finally {
-      if (this.testApiKeyBtn) this.testApiKeyBtn.disabled = false;
-    }
-  }
-
-  // Replace the model dropdown with the live list and select the newest model.
-  applyLiveModels(models) {
-    while (this.aiModel.firstChild) this.aiModel.removeChild(this.aiModel.firstChild);
-    models.forEach(m => {
-      const option = document.createElement('option');
-      option.value = m.value;
-      option.textContent = m.label;
-      this.aiModel.appendChild(option);
-    });
-    // "Always latest": newest is first in the returned list.
-    this.aiModel.value = models[0].value;
-    this.saveModelPreference();
+    this.scriptModal.close();
   }
 
   async loadTheme() {
+    // theme.js already applied the system theme; a saved choice wins over it.
+    this.applyTheme(document.documentElement.dataset.theme || 'dark');
     try {
       const { flowScribeTheme } = await chrome.storage.local.get(['flowScribeTheme']);
-      this.applyTheme(flowScribeTheme === 'light' ? 'light' : 'dark');
-    } catch (e) {
-      this.applyTheme('dark');
+      if (flowScribeTheme) this.applyTheme(flowScribeTheme === 'light' ? 'light' : 'dark');
+    } catch (error) {
+      Logger.warn('Could not load the saved theme:', error);
     }
   }
 
   applyTheme(theme) {
     this.theme = theme;
     document.documentElement.setAttribute('data-theme', theme);
-    const moon = this.themeToggleBtn?.querySelector('.theme-icon-dark');
-    const sun = this.themeToggleBtn?.querySelector('.theme-icon-light');
-    // Show the icon for the theme you'll switch TO.
-    if (moon && sun) {
-      moon.style.display = theme === 'light' ? 'block' : 'none'; // in light → offer dark (moon)
-      sun.style.display = theme === 'light' ? 'none' : 'block';  // in dark  → offer light (sun)
-    }
+    // The button offers the theme you would switch to.
+    const next = theme === 'light' ? 'dark' : 'light';
+    this.themeToggleBtn.title = `Switch to ${next} theme`;
+    this.themeToggleBtn.setAttribute('aria-label', `Switch to ${next} theme`);
+    this.themeToggleBtn.querySelector('use').setAttribute('href', next === 'dark' ? '#i-moon' : '#i-sun');
   }
 
   toggleTheme() {
     const next = this.theme === 'light' ? 'dark' : 'light';
     this.applyTheme(next);
     chrome.storage.local.set({ flowScribeTheme: next }).catch(() => {});
-    this.showToast(`${next === 'light' ? 'Light' : 'Dark'} theme`, 'success');
   }
 
   stopGeneration() {
@@ -1537,8 +1381,8 @@ class FlowScribeUI {
     // Best-effort: tell the background to abort the in-flight AI request so we
     // don't keep burning tokens on a result we're going to discard.
     chrome.runtime.sendMessage({ type: 'CANCEL_GENERATION' }).catch(() => {});
-    this.hideLoading();
-    this.showToast('Generation stopped', 'success');
+    this.loadingModal.close();
+    this.showToast('Generation stopped', 'info');
   }
 
   async dockInPage() {
@@ -1546,20 +1390,18 @@ class FlowScribeUI {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab?.id) return;
       await chrome.tabs.sendMessage(tab.id, { type: 'TOGGLE_PANEL' });
-      this.showToast('Opened in-page panel', 'success');
+      this.showToast('Opened the floating panel in the page', 'success');
     } catch (e) {
-      this.showToast('Could not open in-page panel on this page', 'error');
+      this.showToast('The floating panel cannot open on this page. Try a normal web page.', 'error');
     }
   }
 
   async saveSettings() {
+    if (!this.aiSettings.validate()) return;
     try {
       const settings = {
         selectedFramework: this.selectedFramework,
-        enableAI: this.enableAIToggle.checked,
-        aiProvider: this.aiProvider.value,
-        aiModel: this.aiModel.value,
-        apiKey: this.apiKey.value,
+        ...this.aiSettings.read(),
         enableNetworkRecording: this.enableNetworkRecording.checked,
         enablePOMGeneration: this.enablePOMGeneration.checked,
         includeScreenshots: this.includeScreenshots?.checked || false
@@ -1572,8 +1414,11 @@ class FlowScribeUI {
 
       if (response.success) {
         this.settings = { ...this.settings, ...settings };
-        this.showToast('Settings saved!', 'success');
         this.closeSettings();
+        const aiIncomplete = settings.enableAI && !isAIReady(settings);
+        this.showToast(aiIncomplete
+          ? 'Settings saved. AI stays off until you add a key and choose a model.'
+          : 'Settings saved', aiIncomplete ? 'info' : 'success');
       } else {
         throw new Error(response.error || 'Failed to save settings');
       }
@@ -1583,7 +1428,13 @@ class FlowScribeUI {
   }
 
   async resetSettings() {
-    if (!confirm('Reset all settings to defaults?')) return;
+    const confirmed = await confirmDialog({
+      title: 'Reset settings?',
+      message: 'All settings return to their defaults and your saved API keys are removed.',
+      confirmLabel: 'Reset settings',
+      danger: true
+    });
+    if (!confirmed) return;
 
     try {
       const defaultSettings = this.getDefaultSettings();
@@ -1681,47 +1532,47 @@ class FlowScribeUI {
 
   updateActionsList() {
     this.ensureActionIds();
-    if (this.actions.length > 0) {
-      this.actionsPanel.style.display = 'block';
-      this.actionsEmpty.style.display = 'none';
-      this.actionsList.style.display = 'block';
-    } else {
-      this.actionsPanel.style.display = 'none';
-      this.actionsFilterBar.style.display = 'none';
-      return;
-    }
+    const isEmpty = this.actions.length === 0;
+    this.actionsList.hidden = isEmpty;
+    this.actionsToolbar.hidden = isEmpty;
+    this.actionsFilterBar.hidden = isEmpty;
+    this.actionsEmpty.hidden = !isEmpty;
+    this.actionsEmpty.textContent = this.isRecording
+      ? 'Nothing captured yet. Click, type or navigate in the page and each step appears here.'
+      : 'Start recording, then go through the flow you want to test. Each step appears here.';
 
-    const enabledCount = this.getEnabledActions().length;
-    const totalCount = this.actions.length;
-    this.actionListCount.textContent = enabledCount < totalCount
-      ? `${enabledCount}/${totalCount}`
-      : `${totalCount}`;
-
+    this.updateActionListCount();
+    if (isEmpty) return;
     this.renderFilterBar();
     this.renderActionItems();
   }
 
-  renderFilterBar() {
-    if (this.actions.length === 0) {
-      this.actionsFilterBar.style.display = 'none';
-      return;
-    }
+  updateActionListCount() {
+    const enabled = this.getEnabledActions().length;
+    const total = this.actions.length;
+    this.actionListCount.textContent = enabled < total ? `${enabled} of ${total}` : `${total}`;
+  }
 
+  renderFilterBar() {
     const typeCounts = {};
     this.actions.forEach(a => {
       typeCounts[a.type] = (typeCounts[a.type] || 0) + 1;
     });
 
-    this.actionsFilterBar.style.display = 'flex';
+    const focusedType = document.activeElement?.dataset?.actionType;
     this.actionsFilterBar.innerHTML = '';
+    // Filtering a single type would only empty the list.
+    this.actionsFilterBar.hidden = Object.keys(typeCounts).length < 2;
 
     Object.entries(typeCounts)
       .sort((a, b) => b[1] - a[1])
       .forEach(([type, count]) => {
-        const chip = document.createElement('span');
-        const isHidden = this.hiddenActionTypes.has(type);
-        chip.className = `filter-chip${isHidden ? ' hidden' : ' active'}`;
-        chip.innerHTML = `${escapeHtml(type)} <span class="filter-chip-count">${count}</span>`;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'btn filter-chip';
+        chip.dataset.actionType = type;
+        chip.setAttribute('aria-pressed', String(!this.hiddenActionTypes.has(type)));
+        chip.innerHTML = `${escapeHtml(type)} <span class="count">${count}</span>`;
         chip.addEventListener('click', () => {
           if (this.hiddenActionTypes.has(type)) {
             this.hiddenActionTypes.delete(type);
@@ -1731,6 +1582,7 @@ class FlowScribeUI {
           this.updateActionsList();
         });
         this.actionsFilterBar.appendChild(chip);
+        if (type === focusedType) chip.focus();
       });
   }
 
@@ -1743,34 +1595,28 @@ class FlowScribeUI {
       if (index > 0 && action.timeSinceLastAction > 2000) {
         groupNumber++;
         const sep = document.createElement('li');
-        sep.className = 'action-group-separator';
+        sep.className = 'action-group';
         const pauseText = (action.timeSinceLastAction / 1000).toFixed(1) + 's pause';
-        sep.innerHTML = `<span class="group-label">Group ${groupNumber}</span><span class="group-gap">${pauseText}</span>`;
+        sep.innerHTML = `<span>Group ${groupNumber}</span><span>${pauseText}</span>`;
         this.actionsList.appendChild(sep);
       }
 
       const li = document.createElement('li');
       const isDisabled = this.disabledActionIds.has(action.id);
       const isTypeHidden = this.hiddenActionTypes.has(action.type);
-      li.className = `action-item${isDisabled ? ' action-disabled' : ''}${isTypeHidden ? ' type-hidden' : ''}`;
+      li.className = isDisabled ? 'action-disabled' : '';
+      li.hidden = isTypeHidden;
       li.setAttribute('data-id', action.id);
 
-      const description = this.getActionDescription(action);
+      const description = escapeHtml(this.getActionDescription(action));
 
       li.innerHTML = `
-        <label class="action-checkbox-label">
+        <label class="action-toggle">
           <input type="checkbox" class="action-checkbox" ${isDisabled ? '' : 'checked'}>
-          <span class="action-checkmark"></span>
+          <span class="action-number">${index + 1}</span>
+          <span class="action-description truncate" title="${description}">${description}</span>
         </label>
-        <span class="action-number">${index + 1}</span>
-        <span class="action-type-badge">${escapeHtml(action.type)}</span>
-        <span class="action-description">${escapeHtml(description)}</span>
-        <button class="btn-icon-only delete-action" title="Delete">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
+        <button type="button" class="btn btn-icon delete-action" title="Delete" aria-label="Delete action ${index + 1}">${icon('trash')}</button>
       `;
 
       li.querySelector('.action-checkbox').addEventListener('change', (e) => {
@@ -1781,10 +1627,7 @@ class FlowScribeUI {
           this.disabledActionIds.add(action.id);
           li.classList.add('action-disabled');
         }
-        const enabledCount = this.getEnabledActions().length;
-        const totalCount = this.actions.length;
-        this.actionListCount.textContent = enabledCount < totalCount
-          ? `${enabledCount}/${totalCount}` : `${totalCount}`;
+        this.updateActionListCount();
       });
 
       li.querySelector('.delete-action').addEventListener('click', (e) => {
@@ -1804,17 +1647,18 @@ class FlowScribeUI {
       case 'click': return `Click on ${elementDesc}`;
       case 'input': return `Type into ${elementDesc}`;
       case 'change': return `Change ${elementDesc}`;
-      case 'navigate': return `Navigate to ${this.formatUrlForDisplay(action.url)}`;
+      case 'navigate':
+      case 'navigation': return `Navigate to ${this.formatUrlForDisplay(action.url)}`;
       case 'scroll': return `Scroll on page`;
       case 'hover': return `Hover over ${elementDesc}`;
       case 'submit': return `Submit form`;
-      default: return `${action.type} action`;
+      default: return `${action.type} on ${elementDesc}`;
     }
   }
 
   getElementDescription(element) {
     if (!element) return 'element';
-    if (element.textContent?.trim()) return `"${element.textContent.trim().substring(0, 20)}..."`;
+    if (element.textContent?.trim()) return `"${element.textContent.trim().replace(/\s+/g, ' ').substring(0, 80)}"`;
     if (element.placeholder) return `[${element.placeholder}]`;
     if (element.id) return `#${element.id}`;
     if (element.tagName) return element.tagName.toLowerCase();
@@ -1822,56 +1666,59 @@ class FlowScribeUI {
   }
 
   toggleActionsList() {
-    this.actionsBody.classList.toggle('collapsed');
-    const isCollapsed = this.actionsBody.classList.contains('collapsed');
-    this.toggleActionsBtn.innerHTML = isCollapsed ?
-      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>' :
-      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+    const expand = this.actionsBody.hidden;
+    this.actionsBody.hidden = !expand;
+    this.toggleActionsBtn.setAttribute('aria-expanded', String(expand));
+    this.toggleActionsBtn.textContent = expand ? 'Collapse' : 'Expand';
   }
 
-  clearActionsList() {
-    if (!confirm('Clear all recorded actions?')) return;
+  async clearActionsList() {
+    const confirmed = await confirmDialog({
+      title: 'Clear all actions?',
+      message: `This removes ${pluralize(this.actions.length, 'recorded action')} from the current recording. You cannot undo it.`,
+      confirmLabel: 'Clear actions',
+      danger: true
+    });
+    if (!confirmed) return;
 
     this.actions = [];
     this.disabledActionIds.clear();
     this.hiddenActionTypes.clear();
+    if (!this.isRecording) this.currentSession = null;
     chrome.runtime.sendMessage({ type: 'CLEAR_ACTIONS' });
     this.updateUI();
     this.showToast('All actions cleared', 'success');
   }
 
-  deleteAction(id) {
+  async deleteAction(id) {
+    // Edits replace the stored list, so pick up anything just recorded first.
+    if (this.isRecording) await this.refreshLiveActions();
     const index = this.actions.findIndex(a => a.id === id);
     if (index === -1) return;
-    this.actions.splice(index, 1);
-    this.disabledActionIds.delete(id);
-    chrome.runtime.sendMessage({
-      type: 'UPDATE_ACTIONS',
-      actions: this.actions
+    const [removed] = this.actions.splice(index, 1);
+    const sessionId = this.currentSession?.id;
+    this.commitActions();
+    this.showUndoToast('Action deleted', async () => {
+      if (this.isRecording) await this.refreshLiveActions();
+      // A different recording may have been opened while the toast was up.
+      if (this.currentSession?.id !== sessionId) return;
+      this.actions = restoreAt(this.actions, removed, index);
+      this.commitActions();
     });
+  }
+
+  commitActions() {
+    chrome.runtime.sendMessage({ type: 'UPDATE_ACTIONS', actions: this.actions });
     this.updateUI();
-    this.showToast('Action deleted', 'success');
   }
 
   // ===== UI Helpers =====
-  showLoading(message = 'Loading...') {
-    this.loadingMessage.textContent = message;
-    this.loadingOverlay.style.display = 'flex';
+  showToast(message, type = 'info', action = null) {
+    showToast(message, type, action);
   }
 
-  hideLoading() {
-    this.loadingOverlay.style.display = 'none';
-    if (this.stopGenerationBtn) this.stopGenerationBtn.style.display = 'none';
-  }
-
-  showToast(message, type = 'info') {
-    this.toastMessage.textContent = message;
-    this.toast.className = `toast ${type}`;
-    this.toast.style.display = 'flex';
-
-    setTimeout(() => {
-      this.toast.style.display = 'none';
-    }, 3000);
+  showUndoToast(message, undo) {
+    this.showToast(message, 'info', { label: 'Undo', run: undo });
   }
 }
 

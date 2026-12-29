@@ -1,0 +1,111 @@
+/* FlowScribe design tokens. Shared by the panel and the help/privacy pages.
+   Contrast of every pair listed in DESIGN.md is asserted in
+   test/unit/design-tokens.test.js. */
+
+:root {
+  /* Spacing: 8-point scale, 4 for tight pairs */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Type */
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 28px;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+
+  /* Radius: controls sit inside cards, cards inside dialogs */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* Sizes */
+  --control: 32px;
+  --control-lg: 44px;
+  --hairline: 1px;
+  --ring: 2px;
+
+  --motion: 150ms ease-out;
+  --motion-enter: 200ms ease-out;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-base: #1a1b26;
+  --surface-raised: #212333;
+  --surface-hover: #2a2d41;
+  --surface-code: #14151d;
+
+  --text-primary: #dbe1f8;
+  --text-secondary: #b1b9da;
+  --text-muted: #969dc0;
+
+  --border: rgba(192, 202, 245, 0.12);
+  --border-control: #737aa2;
+
+  --accent: #7aa2f7;
+  --accent-hover: #93b4ff;
+  --accent-subtle: #28314d;
+  --on-accent: #12131c;
+
+  --danger: #f98ca0;
+  --danger-hover: #ffa3b4;
+  --on-danger: #12131c;
+  --success: #9ece6a;
+  --warning: #e0af68;
+
+  --code-text: #dbe1f8;
+  --backdrop: rgba(10, 11, 17, 0.72);
+  --shadow: 0 8px 24px rgba(10, 11, 17, 0.48);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-base: #f6f7fb;
+  --surface-raised: #fdfdff;
+  --surface-hover: #e9ecf6;
+
+  --text-primary: #1c2030;
+  --text-secondary: #454a62;
+  --text-muted: #5e647e;
+
+  --border: rgba(28, 32, 48, 0.12);
+  --border-control: #7d839c;
+
+  --accent: #2f5bc7;
+  --accent-hover: #244aa8;
+  --accent-subtle: #e2e9fb;
+  --on-accent: #fdfdff;
+
+  --danger: #b82c45;
+  --danger-hover: #982137;
+  --on-danger: #fdfdff;
+  --success: #3a6e1a;
+  --warning: #835500;
+
+  --backdrop: rgba(28, 32, 48, 0.48);
+  --shadow: 0 8px 24px rgba(28, 32, 72, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

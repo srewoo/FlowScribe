@@ -1,0 +1,129 @@
+/* Help and privacy documents. Tokens: tokens.css. */
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  padding: var(--space-12) var(--space-6);
+  background: var(--surface-base);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+
+:focus-visible {
+  outline: var(--ring) solid var(--accent);
+  outline-offset: var(--ring);
+}
+
+/* One left edge for everything; prose is capped at a readable measure. */
+.container { max-width: 720px; margin: 0 auto; }
+
+p, li { max-width: 70ch; }
+p { margin: 0 0 var(--space-3); }
+
+.back-btn {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+  min-height: var(--control);
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.back-btn:hover { background: var(--surface-hover); }
+
+h1, h2, h3, h4 { margin: 0; line-height: 1.3; font-weight: var(--weight-strong); }
+h1 { font-size: var(--text-2xl); letter-spacing: -0.02em; }
+h2 { font-size: var(--text-xl); margin-bottom: var(--space-3); }
+h3 { font-size: var(--text-lg); margin: var(--space-8) 0 var(--space-2); }
+h4 { font-size: var(--text-lg); font-weight: var(--weight-medium); margin: var(--space-4) 0 var(--space-1); }
+
+.subtitle, .effective-date { margin-top: var(--space-2); color: var(--text-secondary); }
+
+.section { margin-top: var(--space-12); scroll-margin-top: var(--space-6); }
+
+a { color: var(--accent); }
+a:hover { color: var(--accent-hover); }
+
+ul, ol { margin: 0; padding-left: var(--space-6); }
+li { margin: var(--space-1) 0; }
+
+.toc { margin-top: var(--space-8); }
+.toc ul { columns: 2; column-gap: var(--space-8); padding: 0; list-style: none; }
+
+/* Steps read as one numbered sequence, not separate cards. */
+.step { display: flex; gap: var(--space-3); margin: var(--space-3) 0; }
+.step-number {
+  min-width: 2ch;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.step-content p { margin: 0; color: var(--text-secondary); }
+
+/* Definition-style rows */
+.feature-card, .data-type {
+  padding: var(--space-2) 0;
+  border-top: var(--hairline) solid var(--border);
+}
+.feature-card { display: grid; grid-template-columns: 176px 1fr; gap: var(--space-4); }
+.feature-title, .tab-name { font-weight: var(--weight-strong); }
+.feature-desc { color: var(--text-secondary); }
+.data-type p { margin: 0; color: var(--text-secondary); }
+.tab-header { margin-bottom: var(--space-1); }
+
+.info-box, .highlight-box {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+.info-content > strong { display: block; }
+.info-box.warning, .highlight-box.warning { border-color: var(--warning); }
+
+table { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
+th, td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-bottom: var(--hairline) solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+th { color: var(--text-secondary); font-weight: var(--weight-medium); }
+
+code {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-hover);
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+.page-footer, .last-updated {
+  margin-top: var(--space-12);
+  padding-top: var(--space-4);
+  border-top: var(--hairline) solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+@media (max-width: 600px) {
+  body { padding: var(--space-6) var(--space-4); }
+  .back-btn { position: static; display: block; margin-bottom: var(--space-4); }
+  .toc ul { columns: 1; }
+  table { display: block; overflow-x: auto; }
+  th, td { min-width: 104px; }
+  .feature-card { grid-template-columns: 1fr; gap: 0; }
+}

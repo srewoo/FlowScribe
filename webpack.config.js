@@ -52,6 +52,26 @@ module.exports = {
           to: 'popup.css'
         },
         {
+          from: 'src/popup/components.css',
+          to: 'components.css'
+        },
+        {
+          from: 'src/styles/tokens.css',
+          to: 'tokens.css'
+        },
+        {
+          from: 'src/styles/theme.js',
+          to: 'theme.js'
+        },
+        {
+          from: 'src/extension/pages/pages.css',
+          to: 'pages.css'
+        },
+        {
+          from: 'src/extension/pages/pages.js',
+          to: 'pages.js'
+        },
+        {
           from: 'src/popup/lib',
           to: 'lib'
         },

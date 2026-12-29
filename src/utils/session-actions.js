@@ -38,6 +38,19 @@ function appendAction(store, action, tabId) {
   return true;
 }
 
+/**
+ * Store the newer version of an action (ACTION_UPDATED), matched by id. When it
+ * was deleted in the panel, typing in the field again adds it back as new.
+ */
+function updateAction(store, action, tabId) {
+  const session = resolveActiveSession(store, tabId);
+  if (!session || !action || !ownsTab(store, session, tabId)) return false;
+  const index = (session.actions || []).findIndex(a => a.id === action.id);
+  if (index === -1) return appendAction(store, action, tabId);
+  session.actions[index] = action;
+  return true;
+}
+
 /** Append a batch of actions. Returns true if stored. */
 function appendActions(store, actions, tabId) {
   const session = resolveActiveSession(store, tabId);
@@ -64,5 +77,5 @@ function replaceActions(store, actions, tabId) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { resolveActiveSession, ownsTab, appendAction, appendActions, clearActions, replaceActions };
+  module.exports = { resolveActiveSession, ownsTab, appendAction, updateAction, appendActions, clearActions, replaceActions };
 }

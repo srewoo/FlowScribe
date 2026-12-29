@@ -104,6 +104,37 @@ function stripCodeFences(code) {
   return out.trim();
 }
 
+// Lines a script cannot run without, and the usage that shows it needs them.
+const REQUIRED_IMPORTS = {
+  playwright: [
+    { usedAs: /\btest\b|\bexpect\b/, present: /@playwright\/test/, line: "import { test, expect } from '@playwright/test';" }
+  ],
+  puppeteer: [
+    { usedAs: /\bpuppeteer\./, present: /(require\(|from\s+)['"]puppeteer/, line: "const puppeteer = require('puppeteer');" },
+    { usedAs: /\bassert[.(]/, present: /(require\(|from\s+)['"](node:)?assert/, line: "const assert = require('assert');" }
+  ],
+  selenium: [
+    { usedAs: /\bwebdriver\./, present: /^\s*from selenium import .*webdriver/m, line: 'from selenium import webdriver' },
+    { usedAs: /\bBy\./, present: /^\s*from selenium\S* import .*\bBy\b/m, line: 'from selenium.webdriver.common.by import By' },
+    { usedAs: /\bKeys\./, present: /^\s*from selenium\S* import .*\bKeys\b/m, line: 'from selenium.webdriver.common.keys import Keys' },
+    { usedAs: /\bWebDriverWait\(/, present: /^\s*from selenium\S* import .*WebDriverWait/m, line: 'from selenium.webdriver.support.ui import WebDriverWait' },
+    { usedAs: /\bEC\./, present: /\bas EC\b/, line: 'from selenium.webdriver.support import expected_conditions as EC' },
+    { usedAs: /\bunittest\./, present: /^\s*import .*\bunittest\b/m, line: 'import unittest' },
+    { usedAs: /\bre\.(search|match|compile)\(/, present: /^\s*import .*\bre\b/m, line: 'import re' }
+  ]
+};
+
+/** Add imports an AI script uses but left out; without them it cannot run. */
+function ensureImports(code, framework) {
+  // Selenium scripts are Python here; leave any other language alone.
+  if (framework === 'selenium' && !/^\s*(def|class)\s.*:\s*$/m.test(code)) return code;
+  const usesModules = framework !== 'selenium' && /^\s*import\s.+from\s/m.test(code);
+  const missing = (REQUIRED_IMPORTS[framework] || [])
+    .filter(({ usedAs, present }) => usedAs.test(code) && !present.test(code))
+    .map(({ line }) => (usesModules ? line.replace(/^const (\w+) = require\((.+)\);$/, 'import $1 from $2;') : line));
+  return missing.length ? `${missing.join('\n')}\n\n${code}` : code;
+}
+
 /**
  * HARD validation — problems that make the output genuinely unusable, so we
  * fall back to the template. Kept to the two checks that essentially never
@@ -151,5 +182,5 @@ function validateGeneratedScript(code, framework, language, actionCount = 0) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { validateGeneratedScript, hardInvalidReason, stripCodeFences, hasBalancedDelimiters, stripImports, isJsFamily };
+  module.exports = { validateGeneratedScript, hardInvalidReason, stripCodeFences, ensureImports, hasBalancedDelimiters, stripImports, isJsFamily };
 }

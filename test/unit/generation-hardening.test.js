@@ -167,6 +167,21 @@ describe('session-actions (message-path core)', () => {
     expect(store._session.actions).toHaveLength(1);
   });
 
+  it('updateAction changes only that action (ACTION_UPDATED)', () => {
+    const store = makeStore();
+    store._session.actions = [{ id: 'x-1', value: 'h' }, { id: 'other-tab-1', value: 'keep' }];
+    expect(sa.updateAction(store, { id: 'x-1', value: 'hello' }, 5)).toBe(true);
+    expect(store._session.actions).toEqual([{ id: 'x-1', value: 'hello' }, { id: 'other-tab-1', value: 'keep' }]);
+  });
+
+  it('updateAction adds a deleted action again when the field is typed in, and ignores foreign tabs', () => {
+    const store = makeStore();
+    store._session.actions = [];
+    expect(sa.updateAction(store, { id: 'x-1', value: 'new' }, 5)).toBe(true);
+    expect(store._session.actions).toHaveLength(1);
+    expect(sa.updateAction(store, { id: 'x-2' }, 99)).toBe(false);
+  });
+
   it('clearActions empties the session (CLEAR_ACTIONS)', () => {
     const store = makeStore();
     store._session.actions = [{ type: 'click' }, { type: 'input' }];

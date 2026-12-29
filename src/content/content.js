@@ -1,3 +1,5 @@
+
+import { getClassName } from '../utils/class-name.js';
 // Debug mode - set to false for production
 const DEBUG_MODE = false;
 const Logger = {
@@ -75,23 +77,23 @@ class RecordingIndicator {
     const style = document.createElement('style');
     style.id = 'flowscribe-indicator-styles';
     style.textContent = `
+      /* One layer below the panel, so it never covers the panel's controls */
       .flowscribe-floating-indicator {
         position: fixed;
-        z-index: 2147483647;
-        background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-        color: white;
-        padding: 10px 16px;
-        border-radius: 9999px;
-        box-shadow: 0 10px 25px -5px rgba(239, 68, 68, 0.3),
-                    0 8px 10px -6px rgba(239, 68, 68, 0.2);
+        z-index: 2147483646;
+        background: #b82c45;
+        color: #fdfdff;
+        padding: 8px 16px;
+        border: 1px solid rgba(253, 253, 255, 0.24);
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(28, 32, 72, 0.24);
         cursor: move;
         user-select: none;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        backdrop-filter: blur(10px);
-        border: 2px solid rgba(255, 255, 255, 0.2);
-        transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.3s ease;
+        line-height: 1.5;
+        transition: transform 200ms ease-out, opacity 200ms ease-out;
         opacity: 0;
-        transform: translateY(-10px);
+        transform: translateY(-8px);
       }
 
       .flowscribe-floating-indicator.flowscribe-visible {
@@ -99,89 +101,41 @@ class RecordingIndicator {
         transform: translateY(0);
       }
 
-      .flowscribe-floating-indicator:hover {
-        transform: scale(1.05);
-        box-shadow: 0 20px 35px -5px rgba(239, 68, 68, 0.4),
-                    0 10px 15px -6px rgba(239, 68, 68, 0.3);
-      }
-
-      .flowscribe-floating-indicator.flowscribe-dragging {
-        cursor: grabbing;
-        box-shadow: 0 25px 50px -12px rgba(239, 68, 68, 0.5);
-        transform: scale(1.05);
-      }
+      .flowscribe-floating-indicator.flowscribe-dragging { cursor: grabbing; }
 
       .flowscribe-indicator-content {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
         white-space: nowrap;
       }
 
       .flowscribe-pulse-dot {
-        width: 10px;
-        height: 10px;
-        background: white;
+        width: 8px;
+        height: 8px;
+        background: #fdfdff;
         border-radius: 50%;
-        animation: flowscribe-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
         flex-shrink: 0;
       }
 
-      @keyframes flowscribe-pulse {
-        0%, 100% {
-          opacity: 1;
-          transform: scale(1);
-        }
-        50% {
-          opacity: 0.6;
-          transform: scale(1.2);
-        }
-      }
-
-      .flowscribe-indicator-text {
-        font-size: 14px;
-        font-weight: 600;
-        letter-spacing: -0.2px;
-      }
+      .flowscribe-indicator-text { font-size: 14px; font-weight: 600; }
 
       .flowscribe-action-count {
         font-size: 13px;
-        font-weight: 500;
-        background: rgba(255, 255, 255, 0.2);
-        padding: 2px 8px;
-        border-radius: 9999px;
-        backdrop-filter: blur(10px);
+        font-variant-numeric: tabular-nums;
       }
 
-      /* Paused state */
-      .flowscribe-floating-indicator.flowscribe-paused {
-        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-      }
+      /* Paused: a hollow square marker as well as the colour and text */
+      .flowscribe-floating-indicator.flowscribe-paused { background: #835500; }
 
       .flowscribe-floating-indicator.flowscribe-paused .flowscribe-pulse-dot {
-        animation: none;
-        opacity: 1;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: inset 0 0 0 2px #fdfdff;
       }
 
-      /* Mobile responsive */
-      @media (max-width: 640px) {
-        .flowscribe-floating-indicator {
-          padding: 8px 12px;
-        }
-
-        .flowscribe-indicator-text {
-          font-size: 12px;
-        }
-
-        .flowscribe-action-count {
-          font-size: 11px;
-          padding: 2px 6px;
-        }
-
-        .flowscribe-pulse-dot {
-          width: 8px;
-          height: 8px;
-        }
+      @media (prefers-reduced-motion: reduce) {
+        .flowscribe-floating-indicator { transition: none; }
       }
 
       /* Smooth drag animation */
@@ -489,7 +443,7 @@ class RecordingIndicator {
 
     // Default position (top-right)
     return {
-      x: window.innerWidth - 250,
+      x: Math.max(0, window.innerWidth - 300), // room for a four-digit count
       y: 20
     };
   }
@@ -593,13 +547,13 @@ class FloatingPanel {
         <span class="fsp-title">FlowScribe</span>
       </div>
       <div class="fsp-controls">
-        <button class="fsp-ctrl" id="fsp-min" title="Minimize">
+        <button class="fsp-ctrl" type="button" id="fsp-min" title="Minimize" aria-label="Minimize FlowScribe panel">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
-        <button class="fsp-ctrl" id="fsp-max" title="Maximize">
+        <button class="fsp-ctrl" type="button" id="fsp-max" title="Maximize" aria-label="Maximize FlowScribe panel">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
         </button>
-        <button class="fsp-ctrl fsp-ctrl-close" id="fsp-close" title="Close">
+        <button class="fsp-ctrl fsp-ctrl-close" type="button" id="fsp-close" title="Close" aria-label="Close FlowScribe panel">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -627,13 +581,15 @@ class FloatingPanel {
   createPillBar() {
     if (this.pillBar) return;
 
-    this.pillBar = document.createElement('div');
+    this.pillBar = document.createElement('button');
+    this.pillBar.type = 'button';
+    this.pillBar.title = 'Open the FlowScribe panel';
     this.pillBar.id = 'flowscribe-pill';
     this.pillBar.className = 'fsp-pill';
     this.pillBar.innerHTML = `
       <span class="fsp-pill-icon">${this.iconSvg}</span>
       <span class="fsp-pill-text">FlowScribe</span>
-      <svg class="fsp-pill-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+      <svg class="fsp-pill-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
     `;
     this.pillBar.style.display = 'none';
     this.pillBar.addEventListener('click', () => this.showPanel());
@@ -653,100 +609,88 @@ class FloatingPanel {
       .fsp {
         position: fixed;
         z-index: 2147483647;
-        background: #fff;
+        background: #1a1b26;
+        border: 1px solid #737aa2;
         border-radius: 12px;
-        box-shadow: 0 25px 60px rgba(0,0,0,0.25), 0 0 0 1px rgba(99,102,241,0.12);
+        box-shadow: 0 8px 24px rgba(28, 32, 72, 0.24);
         overflow: hidden;
         opacity: 0;
-        transform: translateY(12px);
-        transition: opacity 0.25s ease, transform 0.25s ease, width 0.3s ease, height 0.3s ease;
+        transform: translateY(8px);
+        transition: opacity 200ms ease-out, transform 200ms ease-out;
         display: flex;
         flex-direction: column;
-        min-width: 340px;
-        min-height: 400px;
+        box-sizing: border-box;
+        max-width: calc(100vw - 32px);
+        max-height: calc(100vh - 32px);
       }
       .fsp.fsp-visible {
         opacity: 1;
         transform: translateY(0);
       }
-      .fsp.fsp-dragging {
-        transition: opacity 0.25s ease;
-        cursor: grabbing;
-      }
+      .fsp.fsp-dragging { cursor: grabbing; }
 
       /* ===== TITLE BAR ===== */
       .fsp-titlebar {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 10px 14px;
-        background: #16161e;
-        color: #c0caf5;
+        padding: 4px 8px 4px 16px;
+        background: #1a1b26;
+        color: #dbe1f8;
         cursor: move;
-        border-bottom: 1px solid #2a2c3d;
         user-select: none;
         flex-shrink: 0;
-        border-radius: 12px 12px 0 0;
       }
       .fsp-title-left {
         display: flex;
         align-items: center;
         gap: 8px;
       }
-      .fsp-icon {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        opacity: 0.85;
-      }
-      .fsp-icon svg {
-        width: 16px;
-        height: 16px;
-        color: #a5b4fc;
-      }
+      .fsp-icon { display: flex; }
       .fsp-title {
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         font-size: 13px;
         font-weight: 600;
-        letter-spacing: 0.2px;
-        color: #e0e7ff;
+        color: #dbe1f8;
       }
       .fsp-controls {
         display: flex;
-        gap: 8px;
+        gap: 4px;
       }
       .fsp-ctrl {
-        width: 28px;
-        height: 28px;
+        width: 32px;
+        height: 32px;
         border: none;
-        border-radius: 6px;
+        border-radius: 8px;
         background: transparent;
-        color: #a5b4fc;
+        color: #b1b9da;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: background 0.15s ease, color 0.15s ease;
+        transition: background-color 150ms ease-out, color 150ms ease-out;
         padding: 0;
       }
       .fsp-ctrl:hover {
-        background: rgba(165,180,252,0.15);
-        color: #fff;
+        background: #2a2d41;
+        color: #dbe1f8;
       }
-      .fsp-ctrl-close:hover {
-        background: rgba(239,68,68,0.8);
-        color: #fff;
+      .fsp-ctrl:focus-visible,
+      .fsp-pill:focus-visible {
+        outline: 2px solid #7aa2f7;
+        outline-offset: 2px;
       }
 
       /* ===== IFRAME ===== */
       .fsp-iframe {
         flex: 1;
         width: 100%;
+        min-height: 0;
         border: none;
-        background: #fff;
+        background: #1a1b26;
       }
 
-      /* ===== MINIMIZED PILL BAR ===== */
+      /* ===== MINIMIZED BAR ===== */
       .fsp-pill {
         position: fixed;
         z-index: 2147483647;
@@ -754,38 +698,28 @@ class FloatingPanel {
         right: 24px;
         display: flex;
         align-items: center;
-        gap: 10px;
-        padding: 12px 20px;
-        background: #1e1b4b;
-        color: #e0e7ff;
-        border-radius: 9999px;
-        box-shadow: 0 8px 30px rgba(30,27,75,0.35), 0 0 0 1px rgba(99,102,241,0.15);
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 16px;
+        background: #1a1b26;
+        color: #dbe1f8;
+        border: 1px solid #737aa2;
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(28, 32, 72, 0.24);
         cursor: pointer;
         user-select: none;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        transition: background-color 150ms ease-out;
       }
-      .fsp-pill:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 40px rgba(30,27,75,0.45), 0 0 0 1px rgba(99,102,241,0.25);
-      }
-      .fsp-pill-icon {
-        display: flex;
-        align-items: center;
-      }
-      .fsp-pill-icon svg {
-        width: 18px;
-        height: 18px;
-        color: #a5b4fc;
-      }
+      .fsp-pill:hover { background: #2a2d41; }
+      .fsp-pill-icon { display: flex; }
       .fsp-pill-text {
         font-size: 14px;
         font-weight: 600;
-        letter-spacing: 0.2px;
       }
-      .fsp-pill-chevron {
-        opacity: 0.6;
-        margin-left: 2px;
+
+      @media (prefers-reduced-motion: reduce) {
+        .fsp, .fsp-ctrl, .fsp-pill { transition: none; }
       }
     `;
 
@@ -963,6 +897,8 @@ class FlowScribeRecorder {
     this.actions = [];
     this.iframes = new Map();
     this.actionId = 0;
+    // Every page, tab and iframe has its own recorder, so a bare counter would repeat ids.
+    this.actionIdPrefix = Math.random().toString(36).slice(2, 10);
     this.recordingIndicator = null;
     this.screenshots = new Map();
     this.init();
@@ -1236,6 +1172,8 @@ class FlowScribeRecorder {
       } catch (error) {
         Logger.warn('Failed to restore actions:', error);
       }
+    } else {
+      this.actions = []; // a new recording must not carry over the previous one
     }
     
     this.isRecording = true;
@@ -1390,11 +1328,11 @@ class FlowScribeRecorder {
 
     if (result === 'COALESCED') {
       // The last input was updated in place (e.g. successive keystrokes into
-      // the same field). Re-sync the full cleaned list to the background so it
-      // holds the final value, not the first keystroke.
+      // the same field). Send only that action: this page does not know about
+      // deletions made in the panel or actions recorded in other tabs.
       chrome.runtime.sendMessage({
-        type: 'UPDATE_ACTIONS',
-        actions: this.actions,
+        type: 'ACTION_UPDATED',
+        action: this.actions[this.actions.length - 1],
         url: window.location.href
       });
       return;
@@ -1431,6 +1369,9 @@ class FlowScribeRecorder {
     if ((action.type === 'input' || action.type === 'change') &&
         lastAction && (lastAction.type === 'input' || lastAction.type === 'change') &&
         this.isSameElement(action.element, lastAction.element)) {
+
+      // Leaving a field fires `change` with the value already recorded.
+      if (action.value === lastAction.value) return 'SKIP';
 
       // Replace the last action instead of adding a new one
       this.actions[this.actions.length - 1] = {
@@ -1508,14 +1449,14 @@ class FlowScribeRecorder {
     const sensitive = this.isSensitiveField(target);
 
     const action = {
-      id: ++this.actionId,
+      id: `${this.actionIdPrefix}-${++this.actionId}`,
       type: event.type,
       timestamp: Date.now(),
       url: window.location.href,
       element: {
         tagName: target.tagName,
         id: target.id || '',
-        className: target.className || '',
+        className: getClassName(target),
         name: target.name || '',
         type: target.type || '',
         textContent: target.textContent ? target.textContent.substring(0, 100) : '',
@@ -1677,9 +1618,7 @@ class FlowScribeRecorder {
   }
 
   getStableClasses(element) {
-    if (!element.className) return [];
-    
-    const classes = element.className.trim().split(/\s+/).filter(cls => cls);
+    const classes = getClassName(element).split(/\s+/).filter(cls => cls);
     const unstablePatterns = [
       /^[a-z0-9]{6,}$/i,          // Generated class names (CSS modules)
       /^style__/i,                // Styled components
@@ -1769,35 +1708,24 @@ class FlowScribeRecorder {
     notification.style.cssText = `
       position: fixed;
       top: 80px;
-      right: 20px;
-      background: linear-gradient(135deg, #4CAF50, #66BB6A);
-      color: white;
-      padding: 12px 20px;
-      border-radius: 25px;
+      right: 16px;
+      background: #1a1b26;
+      color: #dbe1f8;
+      padding: 8px 16px;
+      border: 1px solid #737aa2;
+      border-radius: 8px;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       font-size: 14px;
       font-weight: 600;
-      box-shadow: 0 4px 20px rgba(76, 175, 80, 0.3);
-      z-index: 10001;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      animation: flowscribe-slide-in 0.3s ease-out;
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      line-height: 1.5;
+      box-shadow: 0 8px 24px rgba(28, 32, 72, 0.24);
+      z-index: 2147483647;
     `;
     
-    const checkIcon = document.createElement('svg');
-    checkIcon.setAttribute('width', '16');
-    checkIcon.setAttribute('height', '16');
-    checkIcon.setAttribute('viewBox', '0 0 16 16');
-    checkIcon.setAttribute('fill', 'white');
-    checkIcon.innerHTML = '<path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z"/>';
-    
     const text = document.createElement('span');
-    text.textContent = 'Recording Resumed';
+    text.textContent = 'Recording continues on this page';
+    notification.setAttribute('role', 'status');
     
-    notification.appendChild(checkIcon);
     notification.appendChild(text);
 
     // Safe append - check if body exists
@@ -1808,44 +1736,8 @@ class FlowScribeRecorder {
     }
     bodyTarget.appendChild(notification);
 
-    // Add animation styles if not already present
-    if (!document.getElementById('flowscribe-notification-styles')) {
-      const style = document.createElement('style');
-      style.id = 'flowscribe-notification-styles';
-      style.textContent = `
-        @keyframes flowscribe-slide-in {
-          from {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0);
-            opacity: 1;
-          }
-        }
-        @keyframes flowscribe-slide-out {
-          from {
-            transform: translateX(0);
-            opacity: 1;
-          }
-          to {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-        }
-      `;
-      // Safe append for styles
-      const headTarget = document.head || document.documentElement;
-      if (headTarget) {
-        headTarget.appendChild(style);
-      }
-    }
-    
     // Remove notification after 3 seconds
-    setTimeout(() => {
-      notification.style.animation = 'flowscribe-slide-out 0.3s ease-in';
-      setTimeout(() => notification.remove(), 300);
-    }, 3000);
+    setTimeout(() => notification.remove(), 3000);
   }
 
   async captureScreenshot() {
@@ -2030,7 +1922,7 @@ class FlowScribeRecorder {
       parents.push({
         tagName: current.tagName,
         id: current.id,
-        className: current.className,
+        className: getClassName(current),
         role: current.getAttribute('role'),
         depth: depth + 1
       });
@@ -2311,64 +2203,46 @@ class FlowScribeRecorder {
     style.id = 'flowscribe-picker-styles';
     style.textContent = `
       .flowscribe-picker-highlight {
-        outline: 3px solid #6366f1 !important;
+        outline: 2px solid #2f5bc7 !important;
         outline-offset: 2px !important;
-        background-color: rgba(99, 102, 241, 0.1) !important;
+        background-color: rgba(47, 91, 199, 0.12) !important;
         cursor: crosshair !important;
-        transition: outline-color 0.15s ease !important;
       }
 
       .flowscribe-picker-indicator {
         position: fixed;
-        top: 20px;
+        top: 16px;
         left: 50%;
         transform: translateX(-50%);
         z-index: 2147483647;
-        background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-        color: white;
-        padding: 12px 24px;
-        border-radius: 9999px;
+        box-sizing: border-box;
+        max-width: calc(100vw - 32px);
+        background: #1a1b26;
+        color: #dbe1f8;
+        padding: 8px 16px;
+        border: 1px solid #737aa2;
+        border-radius: 8px;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         font-size: 14px;
         font-weight: 500;
-        box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.4);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        animation: flowscribe-picker-fadeIn 0.3s ease;
-      }
-
-      .flowscribe-picker-indicator .picker-dot {
-        width: 10px;
-        height: 10px;
-        background: #22c55e;
-        border-radius: 50%;
-        animation: flowscribe-picker-pulse 1.5s infinite;
-      }
-
-      @keyframes flowscribe-picker-fadeIn {
-        from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
-        to { opacity: 1; transform: translateX(-50%) translateY(0); }
-      }
-
-      @keyframes flowscribe-picker-pulse {
-        0%, 100% { opacity: 1; transform: scale(1); }
-        50% { opacity: 0.7; transform: scale(1.2); }
+        line-height: 1.5;
+        box-shadow: 0 8px 24px rgba(28, 32, 72, 0.24);
       }
 
       .flowscribe-picker-tooltip {
         position: fixed;
         z-index: 2147483646;
-        background: #1e1e1e;
-        color: #fff;
+        background: #1a1b26;
+        color: #dbe1f8;
         padding: 8px 12px;
-        border-radius: 6px;
-        font-family: 'Monaco', 'Menlo', monospace;
+        border: 1px solid #737aa2;
+        border-radius: 8px;
+        font-family: 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
         font-size: 12px;
+        line-height: 1.5;
         max-width: 400px;
         word-wrap: break-word;
         pointer-events: none;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
       }
     `;
     document.head.appendChild(style);
@@ -2381,8 +2255,7 @@ class FlowScribeRecorder {
     this.pickerIndicator = document.createElement('div');
     this.pickerIndicator.className = 'flowscribe-picker-indicator';
     this.pickerIndicator.innerHTML = `
-      <span class="picker-dot"></span>
-      <span>Click any element to select it • Press ESC to cancel</span>
+      <span>Click an element to select it. Press Esc to cancel.</span>
     `;
     document.body.appendChild(this.pickerIndicator);
 
@@ -2445,13 +2318,11 @@ class FlowScribeRecorder {
     const selector = this.generateCSSSelector(element);
     const tagName = element.tagName.toLowerCase();
     const id = element.id ? `#${element.id}` : '';
-    const classes = element.className && typeof element.className === 'string'
-      ? '.' + element.className.split(' ').filter(c => c).slice(0, 2).join('.')
-      : '';
+    const classes = getClassName(element).split(/\s+/).filter(c => c).slice(0, 2).map(c => `.${c}`).join('');
 
     this.pickerTooltip.innerHTML = `
-      <div style="color: #a78bfa;">&lt;${tagName}${id}${classes}&gt;</div>
-      <div style="color: #94a3b8; margin-top: 4px; font-size: 11px;">${selector.substring(0, 60)}${selector.length > 60 ? '...' : ''}</div>
+      <div>&lt;${tagName}${id}${classes}&gt;</div>
+      <div style="color: #969dc0; margin-top: 4px;">${selector.substring(0, 60)}${selector.length > 60 ? '...' : ''}</div>
     `;
     this.pickerTooltip.style.display = 'block';
     this.updateTooltipPosition(event);
@@ -2561,7 +2432,7 @@ class FlowScribeRecorder {
     return {
       tagName: element.tagName,
       id: element.id || null,
-      className: element.className || null,
+      className: getClassName(element) || null,
       name: element.name || null,
       type: element.type || null,
       textContent: element.textContent?.trim().substring(0, 200) || null,
@@ -2610,48 +2481,30 @@ class FlowScribeRecorder {
    */
   showPickerConfirmation(element) {
     const confirmation = document.createElement('div');
+    confirmation.setAttribute('role', 'status');
     confirmation.style.cssText = `
       position: fixed;
-      top: 50%;
+      top: 16px;
       left: 50%;
-      transform: translate(-50%, -50%);
+      transform: translateX(-50%);
       z-index: 2147483647;
-      background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
-      color: white;
-      padding: 16px 32px;
-      border-radius: 12px;
+      background: #1a1b26;
+      color: #dbe1f8;
+      padding: 8px 16px;
+      border: 1px solid #737aa2;
+      border-radius: 8px;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      font-size: 16px;
-      font-weight: 600;
-      box-shadow: 0 10px 25px -5px rgba(34, 197, 94, 0.4);
-      animation: flowscribe-confirm 0.5s ease forwards;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.5;
+      box-shadow: 0 8px 24px rgba(28, 32, 72, 0.24);
     `;
-    confirmation.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-          <polyline points="20 6 9 17 4 12"></polyline>
-        </svg>
-        <span>Element Selected!</span>
-      </div>
-      <div style="font-size: 12px; margin-top: 8px; opacity: 0.9;">Open FlowScribe popup to configure assertion</div>
-    `;
+    confirmation.textContent = 'Element selected. Open FlowScribe to choose what to check.';
 
-    // Add animation keyframes
-    const animStyle = document.createElement('style');
-    animStyle.textContent = `
-      @keyframes flowscribe-confirm {
-        0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
-        50% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
-        100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
-      }
-    `;
-    document.head.appendChild(animStyle);
     document.body.appendChild(confirmation);
 
-    // Remove after animation
     setTimeout(() => {
       confirmation.remove();
-      animStyle.remove();
     }, 2000);
   }
 }

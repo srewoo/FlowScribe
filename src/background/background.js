@@ -7,9 +7,13 @@ import { WaitStrategyEngine } from '../utils/wait-strategy.js';
 import { EnhancedLocatorPromptGenerator } from '../ai/prompt-templates/enhanced-locator-prompt.js';
 import { NetworkRecorder } from '../network/network-recorder.js';
 import PageObjectGenerator from '../pom/page-object-generator.js';
-import { validateGeneratedScript, hardInvalidReason, stripCodeFences } from '../utils/script-validator.js';
+import { validateGeneratedScript, hardInvalidReason, stripCodeFences, ensureImports } from '../utils/script-validator.js';
 import { optimizeActions } from '../utils/action-optimizer.js';
 import * as SessionActions from '../utils/session-actions.js';
+import {
+  getApiKey, isAIReady, getProviderName, getOpenAIEndpoint, getModelsRequest, parseModels, describeHttpError
+} from '../utils/ai-providers.js';
+import { renderAssertions, assertionPrompt, findMissingAssertions } from '../utils/panel-assertions.js';
 
 // Debug mode - set to false for production
 const DEBUG_MODE = false;
@@ -316,8 +320,9 @@ class FlowScribeBackground {
         selectedFramework: 'playwright',
         enableAI: false,
         aiProvider: 'openai',
-        aiModel: 'gpt-4.1-mini',
-        apiKey: '',
+        aiModel: '',
+        apiKeys: {},
+        customBaseUrl: '',
         includeScreenshots: true,
         includeAssertions: true,
         addComments: true,
@@ -326,10 +331,8 @@ class FlowScribeBackground {
         enablePOMGeneration: true,
       };
 
-      // Decrypt API key if it exists (uses AES-GCM with legacy fallback)
-      if (this.settings.apiKey) {
-        this.settings.apiKey = await this.decryptApiKey(this.settings.apiKey);
-      }
+      this.settings.apiKeys = await this.loadApiKeys(this.settings);
+      delete this.settings.apiKey;
 
       Logger.log('Settings loaded successfully');
     } catch (error) {
@@ -338,8 +341,9 @@ class FlowScribeBackground {
         selectedFramework: 'playwright',
         enableAI: false,
         aiProvider: 'openai',
-        aiModel: 'gpt-4.1-mini',
-        apiKey: '',
+        aiModel: '',
+        apiKeys: {},
+        customBaseUrl: '',
         includeScreenshots: true,
         includeAssertions: true,
         addComments: true,
@@ -348,6 +352,24 @@ class FlowScribeBackground {
         enablePOMGeneration: true,
       };
     }
+  }
+
+  /** Decrypt the key saved for each provider. */
+  async loadApiKeys({ apiKeys = {}, apiKey, aiProvider }) {
+    const saved = { ...apiKeys };
+    // Older versions shared one key; it belongs to the provider it was saved with.
+    if (apiKey) saved[aiProvider || 'openai'] ??= apiKey;
+    const entries = Object.entries(saved).filter(([, value]) => value);
+    return Object.fromEntries(await Promise.all(
+      entries.map(async ([provider, value]) => [provider, await this.decryptApiKey(value)])
+    ));
+  }
+
+  async encryptApiKeys(apiKeys = {}) {
+    const entries = Object.entries(apiKeys).filter(([, value]) => value);
+    return Object.fromEntries(await Promise.all(
+      entries.map(async ([provider, value]) => [provider, await this.encryptApiKey(value)])
+    ));
   }
 
   async saveSettings() {
@@ -433,7 +455,7 @@ class FlowScribeBackground {
     // Service worker-compatible AI service using direct fetch calls
     this.aiService = {
       isConfigured: () => {
-        return this.settings.enableAI && this.settings.apiKey && this.settings.apiKey.length > 10;
+        return isAIReady(this.settings);
       },
       enhanceScript: async (framework, actions, options) => {
         return this.callAIProvider(framework, actions, options);
@@ -450,13 +472,13 @@ class FlowScribeBackground {
    * Automatically handles chunking for large action sets
    */
   async callAIProvider(framework, actions, options = {}) {
-    if (!this.settings.enableAI || !this.settings.apiKey) {
+    if (!isAIReady(this.settings)) {
       Logger.log('⚠️ AI not configured - using template generation');
       return null;
     }
 
     const provider = this.settings.aiProvider || 'openai';
-    const model = this.settings.aiModel || 'gpt-4.1-mini';
+    const model = this.settings.aiModel;
 
     try {
       Logger.log(`🤖 Calling ${provider} (${model}) for script enhancement...`);
@@ -477,7 +499,8 @@ class FlowScribeBackground {
       }
 
       // Single call for smaller recordings
-      let prompt = this.buildAIPrompt(framework, optimizedActions, options);
+      let prompt = this.buildAIPrompt(framework, optimizedActions, options)
+        + assertionPrompt(options.assertions, framework);
 
       // Vision-assisted generation: attach page screenshots so the model can
       // ground selectors, step names and assertions in the actual UI.
@@ -493,6 +516,7 @@ class FlowScribeBackground {
       let response;
       switch (provider) {
         case 'openai':
+        case 'custom':
           response = await this.callOpenAI(model, prompt, images);
           break;
         case 'anthropic':
@@ -512,6 +536,7 @@ class FlowScribeBackground {
       }
     } catch (error) {
       Logger.error('AI enhancement failed:', error.message);
+      throw error; // generateScript falls back to the template and says why
     }
 
     return null;
@@ -916,6 +941,8 @@ describe('User Flow Test', () => {
       Logger.log(`🔄 Processing chunk ${i + 1}/${chunks.length} (${chunk.length} actions)`);
 
       let prompt = this.buildAIPrompt(framework, chunk, options, chunkInfo);
+      // The user's assertions run after the last step, so only the last chunk needs them.
+      if (i === chunks.length - 1) prompt += assertionPrompt(options.assertions, framework);
 
       // Attach page screenshots to the FIRST chunk only (vision context for the
       // whole run without paying the image cost on every chunk).
@@ -927,10 +954,11 @@ describe('User Flow Test', () => {
 
       let result;
       const provider = this.settings.aiProvider || 'openai';
-      const model = this.settings.aiModel || 'gpt-4.1-mini';
+      const model = this.settings.aiModel;
 
       switch (provider) {
         case 'openai':
+        case 'custom':
           result = await this.callOpenAI(model, prompt, images);
           break;
         case 'anthropic':
@@ -1214,6 +1242,8 @@ describe('User Flow Test', () => {
     // `max_tokens` (require `max_completion_tokens`) and only allow the default
     // temperature. Build the body accordingly and fall back on that error so
     // whatever "latest" model the user selected keeps working.
+    const { baseUrl, headers } = getOpenAIEndpoint({ ...this.settings, apiKey: getApiKey(this.settings) });
+    const name = getProviderName(this.settings);
     const send = (useCompletionTokens) => {
       const body = { model, messages };
       if (useCompletionTokens) {
@@ -1222,29 +1252,26 @@ describe('User Flow Test', () => {
         body.max_tokens = 8192;
         body.temperature = 0.3;
       }
-      return this.fetchWithRetry('https://api.openai.com/v1/chat/completions', {
+      return this.fetchWithRetry(`${baseUrl}/chat/completions`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.settings.apiKey}`
-        },
+        headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify(body)
-      });
+      }, this.settings.aiProvider === 'custom' ? { timeout: 180000 } : {}); // local models are slow
     };
 
     let response = await send(false);
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      const msg = error.error?.message || response.statusText || '';
+      const msg = error.error?.message ? `${name}: ${error.error.message}` : describeHttpError(this.settings, response.status);
       // Retry once with the newer parameter shape when the model demands it.
       if (/max_completion_tokens|max_tokens.*not supported|unsupported parameter/i.test(msg)) {
         response = await send(true);
         if (!response.ok) {
           const err2 = await response.json().catch(() => ({}));
-          throw new Error(`OpenAI API error: ${err2.error?.message || response.statusText}`);
+          throw new Error(`${name}: ${err2.error?.message || response.statusText}`);
         }
       } else {
-        throw new Error(`OpenAI API error: ${msg}`);
+        throw new Error(msg);
       }
     }
 
@@ -1269,13 +1296,13 @@ describe('User Flow Test', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': this.settings.apiKey,
+        'x-api-key': getApiKey(this.settings),
         'anthropic-version': '2023-06-01',
         // Required for calls originating from a browser/extension context
         'anthropic-dangerous-direct-browser-access': 'true'
       },
       body: JSON.stringify({
-        model: model || 'claude-sonnet-4-5',
+        model,
         max_tokens: 8192,
         messages: [
           {
@@ -1292,15 +1319,14 @@ describe('User Flow Test', () => {
     }
 
     const data = await response.json();
-    return data.content?.[0]?.text?.trim() || null;
+    return data.content?.find(block => block.type === 'text')?.text?.trim() || null;
   }
 
   /**
    * Call Google AI (Gemini) API
    */
   async callGoogleAI(model, prompt, images = []) {
-    const geminiModel = model || 'gemini-2.5-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${this.settings.apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
     const parts = [{ text: prompt }];
     images.forEach(u => parts.push({ inline_data: { mime_type: 'image/jpeg', data: u.split(',')[1] } }));
@@ -1308,7 +1334,8 @@ describe('User Flow Test', () => {
     const response = await this.fetchWithRetry(url, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'x-goog-api-key': getApiKey(this.settings)
       },
       body: JSON.stringify({
         contents: [
@@ -1411,6 +1438,15 @@ describe('User Flow Test', () => {
           return true; // Async: rehydrate sessions before storing
         }
 
+        case 'ACTION_UPDATED': {
+          const editedTabId = sender.tab?.id;
+          Promise.resolve(this.ready).then(() => {
+            if (SessionActions.updateAction(this._sessionStore(), message.action, editedTabId)) this.persistSessions();
+            sendResponse({ success: true });
+          });
+          return true; // Async: rehydrate sessions before storing
+        }
+
         case 'ACTIONS_RECORDED': {
           const recTabIds = sender.tab?.id;
           Promise.resolve(this.ready).then(() => {
@@ -1437,7 +1473,10 @@ describe('User Flow Test', () => {
         case 'GENERATE_SCRIPT':
           const framework = message.data?.framework || message.framework;
           let actions = message.data?.actions || message.actions;
-          const options = message.data?.options || message.options || {};
+          const options = {
+            ...(message.data?.options || message.options),
+            assertions: message.data?.assertions || []
+          };
           const sessionId = message.data?.sessionId;
           
           if (!framework) {
@@ -1475,7 +1514,7 @@ describe('User Flow Test', () => {
           });
           
           this.generateScript(framework, actions, options)
-            .then(result => sendResponse({ success: true, script: result.script, aiUsed: result.aiUsed, fallbackReason: result.fallbackReason, pomFiles: result.pomFiles || [] }))
+            .then(result => sendResponse({ success: true, script: result.script, aiUsed: result.aiUsed, fallbackReason: result.fallbackReason, fallbackDetail: result.fallbackDetail, pomFiles: result.pomFiles || [] }))
             .catch(error => sendResponse({ success: false, error: error.message }));
           return true;
 
@@ -1518,12 +1557,10 @@ describe('User Flow Test', () => {
           sendResponse({ success: true });
           break;
 
-        case 'TEST_API_KEY': {
-          const provider = message.data?.provider || message.provider;
-          const apiKey = message.data?.apiKey || message.apiKey;
-          this.testAndListModels(provider, apiKey)
-            .then(result => sendResponse({ success: true, ...result }))
-            .catch(error => sendResponse({ success: false, valid: false, error: error.message }));
+        case 'LIST_MODELS': {
+          this.listModels(message.data || {})
+            .then(models => sendResponse({ success: true, models }))
+            .catch(error => sendResponse({ success: false, error: error.message }));
           return true; // async
         }
 
@@ -1718,19 +1755,9 @@ describe('User Flow Test', () => {
     this.activeSessionsByTab.set(tabId, sessionId); // Multi-tab support: map tab to session
     this.currentSessionId = sessionId; // Keep for backwards compatibility
 
-    // Inject content script if not already present
-    try {
-      await chrome.scripting.executeScript({
-        target: { tabId: tabId },
-        files: ['content.js']
-      });
-    } catch (error) {
-      Logger.warn('Content script may already be injected:', error);
-    }
-
     // Start recording in content script
     try {
-      await chrome.tabs.sendMessage(tabId, { type: 'START_RECORDING' });
+      await this.sendStartRecording(tabId);
     } catch (error) {
       Logger.error('Failed to start recording in content script:', error);
       // Cleanup the session if we can't start recording
@@ -1751,6 +1778,20 @@ describe('User Flow Test', () => {
 
     await this.persistSessions(); // survive SW termination
     return sessionId;
+  }
+
+  /**
+   * The manifest already loads content.js into every page, so inject it only
+   * when nothing answers (tab opened before the extension was installed).
+   * Injecting it a second time creates a second recorder and panel.
+   */
+  async sendStartRecording(tabId) {
+    try {
+      await chrome.tabs.sendMessage(tabId, { type: 'START_RECORDING' });
+    } catch {
+      await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+      await chrome.tabs.sendMessage(tabId, { type: 'START_RECORDING' });
+    }
   }
 
   async stopRecordingSession(tabId = null) {
@@ -1779,13 +1820,11 @@ describe('User Flow Test', () => {
 
     // Stop recording in content script
     try {
-      const response = await chrome.tabs.sendMessage(session.tabId, { type: 'STOP_RECORDING' });
-      if (response && response.actions) {
-        session.actions.push(...response.actions);
-        session.actionCount = session.actions.length;
-      }
+      // Actions were already stored one by one (ACTION_RECORDED), so the list in
+      // the reply is not added again: that would duplicate the recording.
+      await chrome.tabs.sendMessage(session.tabId, { type: 'STOP_RECORDING' });
     } catch (error) {
-      Logger.warn('Could not get final actions from content script:', error);
+      Logger.warn('Could not stop recording in content script:', error);
     }
 
     // Stop network recording and store results on session
@@ -1954,28 +1993,6 @@ describe('User Flow Test', () => {
     }
   }
 
-  // Curated "latest models" per provider, used when the live models API is
-  // unavailable or returns nothing. Newest first (index 0 = auto-selected).
-  curatedModels(provider) {
-    const lists = {
-      openai: [
-        { value: 'gpt-4.1', label: 'GPT-4.1 (Latest)' },
-        { value: 'gpt-4.1-mini', label: 'GPT-4.1 Mini' },
-        { value: 'gpt-4.1-nano', label: 'GPT-4.1 Nano' }
-      ],
-      anthropic: [
-        { value: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5 (Latest)' },
-        { value: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' }
-      ],
-      google: [
-        { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Latest)' },
-        { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
-        { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' }
-      ]
-    };
-    return lists[provider] || [];
-  }
-
   async timedFetch(url, options = {}, timeout = 15000) {
     const controller = new AbortController();
     const t = setTimeout(() => controller.abort(), timeout);
@@ -1986,63 +2003,21 @@ describe('User Flow Test', () => {
     }
   }
 
-  // Validate an API key by hitting the provider's models endpoint, and return
-  // the live model list (newest first) so the UI can populate dynamically.
-  // Falls back to the curated list when the provider has no usable list API.
-  async testAndListModels(provider, apiKey) {
-    if (!apiKey || apiKey.trim().length < 8) {
-      return { valid: false, error: 'Enter a valid API key' };
-    }
+  /** Models the key can use, straight from the provider. Throws a readable reason. */
+  async listModels(settings) {
+    const { url, headers } = getModelsRequest(settings);
+    let response;
     try {
-      if (provider === 'openai') {
-        const res = await this.timedFetch('https://api.openai.com/v1/models', {
-          headers: { 'Authorization': `Bearer ${apiKey}` }
-        });
-        if (!res.ok) return { valid: false, error: `OpenAI rejected the key (HTTP ${res.status})` };
-        const data = await res.json();
-        const models = (data.data || [])
-          .map(m => m.id)
-          .filter(id => /^(gpt-|o\d|chatgpt)/i.test(id) &&
-            !/audio|realtime|transcribe|image|tts|embed|moderation|search|vision-preview/i.test(id))
-          .sort().reverse()
-          .map(id => ({ value: id, label: id }));
-        return { valid: true, models: models.length ? models : this.curatedModels('openai') };
-      }
-
-      if (provider === 'anthropic') {
-        const res = await this.timedFetch('https://api.anthropic.com/v1/models', {
-          headers: {
-            'x-api-key': apiKey,
-            'anthropic-version': '2023-06-01',
-            'anthropic-dangerous-direct-browser-access': 'true'
-          }
-        });
-        if (!res.ok) return { valid: false, error: `Anthropic rejected the key (HTTP ${res.status})` };
-        const data = await res.json();
-        const models = (data.data || [])
-          .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
-          .map(m => ({ value: m.id, label: m.display_name || m.id }));
-        return { valid: true, models: models.length ? models : this.curatedModels('anthropic') };
-      }
-
-      if (provider === 'google') {
-        const res = await this.timedFetch(
-          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
-        );
-        if (!res.ok) return { valid: false, error: `Google rejected the key (HTTP ${res.status})` };
-        const data = await res.json();
-        const models = (data.models || [])
-          .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name))
-          .map(m => String(m.name).replace('models/', ''))
-          .sort().reverse()
-          .map(id => ({ value: id, label: id }));
-        return { valid: true, models: models.length ? models : this.curatedModels('google') };
-      }
-
-      return { valid: false, error: 'Unknown provider' };
+      response = await this.timedFetch(url, { headers });
     } catch (error) {
-      return { valid: false, error: error.name === 'AbortError' ? 'Request timed out' : error.message };
+      const name = getProviderName(settings);
+      throw new Error(error.name === 'AbortError' ? `${name} took too long to answer.` : `Could not reach ${name}.`);
     }
+    if (!response.ok) throw new Error(describeHttpError(settings, response.status));
+    const data = await response.json().catch(() => {
+      throw new Error(`${getProviderName(settings)} did not return a model list.`);
+    });
+    return parseModels(settings.aiProvider, data);
   }
 
   // Resolve the recording session for a tab, falling back to the current
@@ -2070,7 +2045,7 @@ describe('User Flow Test', () => {
       framework,
       actionCount: actions?.length || 0,
       aiEnabled: this.settings.enableAI,
-      hasApiKey: !!this.settings.apiKey,
+      aiReady: isAIReady(this.settings),
       useAI: options.useAI !== false
     });
 
@@ -2079,42 +2054,49 @@ describe('User Flow Test', () => {
     this.genAbort = new AbortController();
 
     // Try AI enhancement if enabled and configured
-    if (this.settings.enableAI && this.settings.apiKey && options.useAI !== false) {
+    if (isAIReady(this.settings) && options.useAI !== false) {
       try {
         Logger.log('🤖 ATTEMPTING LLM GENERATION - Using direct AI service...');
         let enhancedScript = stripCodeFences(await this.callAIProvider(framework, actions, options));
-        let verdict = enhancedScript
-          ? validateGeneratedScript(enhancedScript, framework, options.language, actions.length)
-          : { valid: false, reason: 'empty' };
+        const check = (script) => {
+          if (!script) return { valid: false, reason: 'empty' };
+          const missing = findMissingAssertions(script, options.assertions);
+          if (missing.length) return { valid: false, reason: `missing required assertions: ${missing.join('; ')}` };
+          return validateGeneratedScript(script, framework, options.language, actions.length);
+        };
+        let verdict = check(enhancedScript);
 
         // Auto-retry once with a corrective instruction when the first output
         // fails syntax/structure/verbosity validation.
         if (enhancedScript && !verdict.valid) {
           Logger.warn(`⚠️ AI output failed validation (${verdict.reason}) — retrying once`);
           enhancedScript = stripCodeFences(await this.callAIProvider(framework, actions, { ...options, _correction: verdict.reason }));
-          verdict = enhancedScript
-            ? validateGeneratedScript(enhancedScript, framework, options.language, actions.length)
-            : { valid: false, reason: 'empty' };
+          verdict = check(enhancedScript);
         }
 
         // Only fall back to template for STRUCTURAL (hard) breakage. Soft issues
         // (verbosity, a strict JS-parse quirk on TS) already triggered the retry
         // above but must not discard usable AI output.
+        // Leaving out a check the user asked for is not a soft issue.
+        const missing = findMissingAssertions(enhancedScript, options.assertions);
         const hardReason = enhancedScript ? hardInvalidReason(enhancedScript, framework) : 'empty';
-        if (enhancedScript && !hardReason) {
+        if (enhancedScript && !hardReason && missing.length) {
+          result = this.generateTemplateScript(framework, actions, 'assertions_missing', options);
+        } else if (enhancedScript && !hardReason) {
           if (!verdict.valid) Logger.warn(`ℹ️ AI output kept despite soft issue: ${verdict.reason}`);
           Logger.log('✅ SUCCESS: Script generated using LLM (AI-Enhanced)');
-          const finalScript = this.ensureInitialNavigation(enhancedScript, framework, actions);
+          const finalScript = ensureImports(this.ensureInitialNavigation(enhancedScript, framework, actions), framework);
           result = { script: finalScript, aiUsed: true };
         } else if (enhancedScript) {
           Logger.warn(`⚠️ AI output structurally invalid (${hardReason}) — falling back to template`);
           result = this.generateTemplateScript(framework, actions, 'validation_failed', options);
         } else {
-          result = this.generateTemplateScript(framework, actions, 'not_configured', options);
+          result = this.generateTemplateScript(framework, actions, 'empty_response', options);
         }
       } catch (error) {
         Logger.warn('❌ LLM GENERATION FAILED - Falling back to template:', error.message);
         result = this.generateTemplateScript(framework, actions, 'api_error', options);
+        result.fallbackDetail = error.message;
       }
     } else {
       Logger.log('⚠️ AI generation skipped - AI disabled or no API key');
@@ -2216,7 +2198,7 @@ describe('User Flow Test', () => {
             enableAI: this.settings.enableAI,
             aiProvider: this.settings.aiProvider,
             aiModel: this.settings.aiModel,
-            apiKey: this.settings.apiKey
+            apiKey: getApiKey(this.settings)
           }
         }
       }, (response) => {
@@ -2238,13 +2220,8 @@ describe('User Flow Test', () => {
       // Merge new settings with existing ones
       this.settings = { ...this.settings, ...newSettings };
 
-      // Create a copy for storage with encrypted API key (AES-GCM)
-      const settingsToStore = { ...this.settings };
-      if (settingsToStore.apiKey) {
-        settingsToStore.apiKey = await this.encryptApiKey(settingsToStore.apiKey);
-      }
-
-      // Save to chrome storage with encrypted key
+      // Save to chrome storage with every key encrypted (AES-GCM)
+      const settingsToStore = { ...this.settings, apiKeys: await this.encryptApiKeys(this.settings.apiKeys) };
       await chrome.storage.local.set({ flowScribeSettings: settingsToStore });
 
       // Update AI service with the new settings (plain text in memory)
@@ -2252,7 +2229,7 @@ describe('User Flow Test', () => {
         await this.aiService.updateSettings({
           provider: newSettings.aiProvider || this.settings.aiProvider,
           model: newSettings.aiModel || this.settings.aiModel,
-          apiKey: newSettings.apiKey || this.settings.apiKey,
+          apiKey: getApiKey(this.settings),
           enableAI: newSettings.enableAI !== undefined ? newSettings.enableAI : this.settings.enableAI
         });
       }
@@ -2546,6 +2523,7 @@ describe('User Flow Test', () => {
       lines.push(`    await expect(page).toHaveURL(/${this.getUrlPattern(finalUrl)}/);`);
     }
 
+    lines.push(...renderAssertions(options.assertions, 'playwright'));
     lines.push(`  });`);
     lines.push(`});`);
     return lines.join('\n');
@@ -2653,11 +2631,13 @@ describe('User Flow Test', () => {
 
   getUrlPattern(url) {
     try {
-      const urlObj = new URL(url);
-      // Create a regex pattern that's flexible for dynamic parts
-      return urlObj.pathname.replace(/\/\d+/g, '/\\d+') + '.*';
+      // Escape slashes too: the pattern is written between slashes, and an
+      // unescaped leading one would turn the line into a comment.
+      const path = new URL(url).pathname.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+      // Flexible for dynamic parts such as /orders/123
+      return path.replace(/\/\d+/g, '/\\d+') + '.*';
     } catch {
-      return url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // Escape special chars
+      return url.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'); // Escape special chars
     }
   }
 
@@ -2687,6 +2667,7 @@ describe('User Flow Test', () => {
       `from selenium.webdriver.support.ui import WebDriverWait`,
       `from selenium.webdriver.support import expected_conditions as EC`,
       `import os`,
+      `import re`,
       `import unittest`,
       ...(crossOriginAction ? [
         ``,
@@ -2801,6 +2782,7 @@ describe('User Flow Test', () => {
       lines.push(`        self.assertIn("${this.getUrlHostname(finalUrl)}", driver.current_url)`);
     }
 
+    lines.push(...renderAssertions(options.assertions, 'selenium'));
     lines.push(``);
     lines.push(`if __name__ == "__main__":`);
     lines.push(`    unittest.main()`);
@@ -2910,6 +2892,7 @@ describe('User Flow Test', () => {
       lines.push(`    cy.url().should('include', '${this.getUrlHostname(finalUrl)}');`);
     }
 
+    lines.push(...renderAssertions(options.assertions, 'cypress'));
     lines.push(`  });`);
     lines.push(`});`);
     return lines.join('\n');
@@ -2973,6 +2956,7 @@ describe('User Flow Test', () => {
 
       const selector = this.getBestSelector(action.element);
       const elementDesc = this.getElementDescription(action.element);
+      const frame = `frame${index + 1}`; // a name per step: all steps share one scope
 
       switch (action.type) {
         case 'click':
@@ -2981,9 +2965,9 @@ describe('User Flow Test', () => {
             const sp = action.element.shadowPath[0];
             lines.push(`    await page.evaluate(() => document.querySelector('${sp.host}').shadowRoot.querySelector('${sp.inner}').click());`);
           } else if (action.iframeInfo) {
-            lines.push(`    const frame = page.frames().find(f => f.url().includes('${action.iframeInfo.origin}'));`);
-            lines.push(`    await frame.waitForSelector('${selector}', { visible: true });`);
-            lines.push(`    await frame.click('${selector}');`);
+            lines.push(`    const ${frame} = page.frames().find(f => f.url().includes('${action.iframeInfo.origin}'));`);
+            lines.push(`    await ${frame}.waitForSelector('${selector}', { visible: true });`);
+            lines.push(`    await ${frame}.click('${selector}');`);
           } else {
             lines.push(`    await page.waitForSelector('${selector}', { visible: true });`);
             lines.push(`    await page.click('${selector}');`);
@@ -2999,17 +2983,16 @@ describe('User Flow Test', () => {
           const value = action.value || '';
           lines.push(`    // Step ${stepCounter++}: Enter "${value}" in ${elementDesc}`);
           if (action.iframeInfo) {
-            lines.push(`    const frame = page.frames().find(f => f.url().includes('${action.iframeInfo.origin}'));`);
-            lines.push(`    await frame.waitForSelector('${selector}');`);
-            lines.push(`    await frame.evaluate(sel => document.querySelector(sel).value = '', '${selector}');`);
-            lines.push(`    await frame.type('${selector}', '${value.replace(/'/g, "\\'")}');`);
+            lines.push(`    const ${frame} = page.frames().find(f => f.url().includes('${action.iframeInfo.origin}'));`);
+            lines.push(`    await ${frame}.waitForSelector('${selector}');`);
+            lines.push(`    await ${frame}.evaluate(sel => document.querySelector(sel).value = '', '${selector}');`);
+            lines.push(`    await ${frame}.type('${selector}', '${value.replace(/'/g, "\\'")}');`);
           } else {
             lines.push(`    await page.waitForSelector('${selector}', { visible: true });`);
             lines.push(`    await page.evaluate(sel => document.querySelector(sel).value = '', '${selector}');`);
             lines.push(`    await page.type('${selector}', '${value.replace(/'/g, "\\'")}');`);
             if (value && action.element.type !== 'password') {
-              lines.push(`    const val = await page.$eval('${selector}', el => el.value);`);
-              lines.push(`    assert.strictEqual(val, '${value.replace(/'/g, "\\'")}');`);
+              lines.push(`    assert.strictEqual(await page.$eval('${selector}', el => el.value), '${value.replace(/'/g, "\\'")}');`);
             }
           }
           break;
@@ -3038,6 +3021,7 @@ describe('User Flow Test', () => {
       lines.push(`    assert(page.url().includes('${this.getUrlHostname(finalUrl)}'), 'Should be on final page');`);
     }
 
+    lines.push(...renderAssertions(options.assertions, 'puppeteer'));
     lines.push(`  });`);
     lines.push(`});`);
     return lines.join('\n');
