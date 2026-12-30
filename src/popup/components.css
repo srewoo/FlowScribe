@@ -22,7 +22,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -154,6 +155,8 @@ fieldset { border: 0; min-width: 0; }
   transition: border-color var(--motion);
 }
 
+textarea.input { padding-block: var(--space-1); resize: vertical; }
+
 .input::placeholder { color: var(--text-muted); opacity: 1; }
 .input:hover { border-color: var(--text-secondary); }
 .input[aria-invalid="true"] { border-color: var(--danger); }
@@ -258,6 +261,8 @@ dialog[open] {
 }
 
 dialog::backdrop { background: rgba(10, 11, 17, 0.72); background: var(--backdrop); }
+
+dialog > form:not(.dialog-footer) { display: flex; flex-direction: column; min-height: 0; }
 
 .dialog-large { max-width: 960px; }
 

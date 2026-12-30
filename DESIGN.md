@@ -1,6 +1,6 @@
 # FlowScribe design contract
 
-Source of truth: `src/styles/tokens.css`. Components use tokens only. `src/content/content.js` is the one exception: its overlays run inside other sites' pages, so they repeat token values as literals.
+Source of truth: `src/styles/tokens.css`. Components use tokens only. The overlays in `src/content/` are the one exception: they run inside other sites' pages, so they repeat token values as literals.
 
 ## Principles
 

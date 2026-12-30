@@ -1,197 +1,76 @@
-# FlowScribe - AI-Powered Test Automation Recorder
+# FlowScribe
 
-FlowScribe is a Chrome extension that records browser interactions and generates test automation scripts for popular frameworks like Playwright, Selenium, Cypress, and Puppeteer.
+A Chrome extension that records what you do on a website and writes the matching end-to-end test.
 
-## ✨ Recent Improvements
+| Framework | Languages |
+|---|---|
+| Playwright | TypeScript, JavaScript |
+| Cypress | JavaScript, TypeScript |
+| Puppeteer | JavaScript |
+| Selenium | Python, Java |
 
-This extension has been **completely refactored** for better maintainability:
+## What it does
 
-- **Consolidated Components**: Merged 3 popup versions and 3 background scripts into single unified implementations
-- **Modern Build System**: Replaced custom build script with standard Webpack configuration
-- **Static Modules**: Converted dynamically generated code to maintainable static files
-- **Clean Architecture**: Removed duplicate files and unnecessary development tools
-- **Single Source of Truth**: Consolidated manifest files and removed redundant configurations
+- **Records** clicks, double and right clicks, typing, checkboxes, dropdowns, file uploads, drag and drop, hover menus, keys, dialogs, tabs opened by a link, iframes and open shadow roots.
+- **Finds elements reliably.** Each locator is tried on the page while you record and kept only if it matches exactly one element. Test ids, roles, labels and text come before CSS.
+- **Lets you edit.** Change a step, add a text check, reorder steps, or choose another locator.
+- **Replays** the steps in your browser and shows which one fails and why, before you copy anything.
+- **Downloads a project** with configuration, dependencies and a README, ready to run.
+- **Keeps secrets out.** Passwords and similar fields are masked while recording; scripts read them from environment variables.
 
-## ✨ Key Features
+AI is optional and off by default. With your own OpenAI, Anthropic, Google or OpenAI-compatible server, it improves names and comments. An answer that changes or drops a step is refused, and the recorded script is used.
 
-### 🤖 AI-Powered Recording
-- **Smart Element Detection**: Automatically identifies the best selectors for reliable test automation
-- **Context-Aware Recording**: Understands user intent and generates meaningful test steps
-- **Optional AI Enhancement**: Bring your own OpenAI, Anthropic, or Google AI key to refine generated scripts
+## Install from source
 
-### 🎯 Multi-Framework Support
-- **Playwright** (TypeScript/JavaScript)
-- **Selenium** (Java, Python, C#, JavaScript)
-- **Cypress** (TypeScript/JavaScript)
-- **Puppeteer** (JavaScript)
-
-### 🔧 Advanced Capabilities
-- **Network Monitoring**: Capture and validate API requests/responses (sensitive headers redacted)
-- **Page Object Generation**: Automatically create maintainable page object models
-- **Cross-Frame Recording**: Works seamlessly with iframes and complex SPAs
-
-## 🛠️ Installation
-
-### Manual Installation (Development)
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/your-org/flowscribe.git
-   cd flowscribe
-   ```
-
-2. Install dependencies and build:
-   ```bash
-   npm install
-   npm run build
-   ```
-
-3. Load the extension in Chrome:
-   - Open Chrome and go to `chrome://extensions/`
-   - Enable "Developer mode" (toggle in top right)
-   - Click "Load unpacked"
-   - Select the `dist-chrome` folder from your project directory
-
-4. Verify installation:
-   - You should see the FlowScribe icon (🎯 FS) in your Chrome toolbar
-   - Click it to open the popup interface
-
-### Chrome Web Store (Coming Soon)
-The extension will be available on the Chrome Web Store once published.
-
-## 📖 Quick Start
-
-### First Test Recording
-
-1. **Open any web page** you want to practice on (a login form or to-do app works well)
-
-2. **Start Recording**: 
-   - Click the FlowScribe icon in your toolbar
-   - Select your preferred framework (Playwright, Selenium, Cypress, or Puppeteer)
-   - Click "Start Recording" 
-
-3. **Perform Actions**: 
-   - Fill out the form fields on the test page
-   - Click buttons, check boxes, select dropdowns
-   - Try interacting with the iframe content
-
-4. **Stop Recording**: 
-   - Click "Stop Recording" in the FlowScribe popup
-   - Review the captured actions in the popup
-
-5. **Generate Script**: 
-   - Click "Generate Script"
-   - Copy the generated code to your testing project
-   - Run it in your chosen testing framework
-
-### Production Usage
-
-1. **Navigate to Your App**: Go to the web application you want to test
-2. **Record User Journey**: Follow the same process as above on your actual application
-3. **Review Actions**: Check that all important interactions were captured
-4. **Generate & Customize**: Generate the script and customize as needed for your test suite
-
-## 🎮 Usage Guide
-
-### Recording Your First Test
-1. Navigate to the web page you want to test
-2. Open FlowScribe popup
-3. Select your preferred framework (Playwright, Selenium, etc.)
-4. Click "Start Recording"
-5. Perform your test scenario (clicks, form fills, navigation)
-6. Click "Stop Recording"
-7. Review captured actions in the "Actions" tab
-8. Click "Generate Script" to create your test code
-
-### Advanced Features
-- **Element Inspector**: Pick any element on the page and preview the selector FlowScribe would use
-- **AI Script Enhancement**: Optionally refine generated scripts with your own AI provider key
-- **Network Capture**: Record API calls and generate mocks for your framework
-- **Page Object Models**: Generate maintainable page object classes alongside your test
-
-## ⚙️ Configuration
-
-### AI Settings
-Configure your preferred AI provider in Settings:
-- **OpenAI**: GPT-4.1, GPT-4.1-mini, GPT-4.1-nano
-- **Anthropic**: Claude Sonnet 4.5, Claude Haiku 4.5
-- **Google AI**: Gemini 2.5 Pro, Gemini 2.5 Flash, Gemini 2.0 Flash
-
-### Recording Preferences
-- Auto-scroll to elements
-- Capture network requests
-- Smart wait strategies
-- Screenshot on failure
-
-### Code Generation Options
-- Programming language (TypeScript/JavaScript)
-- Include descriptive comments
-- Generate Page Objects
-- Code formatting preferences
-
-## 🔐 Privacy & Security
-
-FlowScribe is designed with privacy as a core principle:
-- **Local Processing**: Recordings stay in your browser's local storage; nothing is sent anywhere unless you enable AI enhancement
-- **Encrypted API Key**: Your AI provider API key is encrypted (AES-GCM) before being stored
-- **Sensitive Data Masking**: Password/token fields and sensitive network headers are masked/redacted at capture
-- **Minimal Data Collection**: No telemetry; only what's needed to record and generate scripts
-- **User Control**: You decide whether to send any data to an AI service, using your own key
-
-[Read our full Privacy Policy](src/extension/pages/privacy-policy.html)
-
-## 🤝 Contributing
-
-We welcome contributions! Open an issue or pull request on GitHub to get started.
-
-### Development Setup
 ```bash
-# Clone the repository
-git clone https://github.com/your-org/flowscribe.git
-cd flowscribe
-
-# Install dependencies
+git clone https://github.com/srewoo/FlowScribe.git
+cd FlowScribe
 npm install
-
-# Build the extension
 npm run build
-
-# The built extension will be in the 'dist-chrome' folder
-# Load it in Chrome using chrome://extensions/
 ```
 
-### Project Structure
+Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked** and choose the `dist-chrome` folder. Chrome 116 or newer is required.
+
+## Use it
+
+1. Open the site and select the FlowScribe icon.
+2. Select **Start recording**, go through the flow, then **Stop recording**.
+3. Check the steps, and select **Replay** to see that they work.
+4. Choose a framework and language, then **Generate script**.
+5. Select **Download project** and follow its README.
+
+## Known limits
+
+- Not recorded: shortcuts with Ctrl, Cmd or Alt; dragging built on pointer events; closed shadow roots; scrolling inside a container; menus opened by JavaScript that changes a parent element.
+- Replay cannot choose files or trigger menus that need a real mouse hover. It says so on the step; the generated scripts can do both.
+- Cypress has a single tab and cannot reach into frames from another site. Selenium cannot check network responses.
+- The assertion picker does not work inside iframes.
+
+## Privacy
+
+Recordings stay in your browser, unencrypted, as the latest 50 in History. AI keys are encrypted. There is no telemetry. If you use AI, the script goes to the provider you chose; the values you typed are replaced by placeholders unless you turn that off. See the [privacy policy](src/extension/pages/privacy-policy.html).
+
+## Develop
+
+```bash
+npm test             # unit tests, on a real recording
+npm run test:panel   # panel, replay and AI handling in Chrome
+npm run test:e2e     # records a test site, then runs the generated project of every framework
 ```
-manifest.json          # MV3 manifest (extension root)
-src/
-├── background/        # Service worker: sessions, AI orchestration, storage
-├── content/           # In-page recorder + element picker
-├── popup/             # Extension popup UI (record / assertions / history)
-├── generators/        # Framework-specific test-script emitters
-├── pom/               # Page Object Model generator
-├── network/           # Network request recorder
-└── utils/             # Shared utilities (AI service, wait strategy, logger)
 
-dist-chrome/           # Built extension (ready to load in Chrome)
+`test:e2e` accepts framework names, for example `npm run test:e2e -- playwright cypress`. Selenium needs Java with Maven, and a Python with `selenium` installed (set `SELENIUM_PYTHON`). Each script must pass on the working site and fail on a broken one.
+
+```
+src/background/   service worker: recording, replay, generation, settings
+src/content/      recorder, locators, replay and overlays inside the page
+src/generators/   recorded actions -> steps -> one emitter per framework -> project
+src/ai/           prompt, private values, and the check of an AI answer
+src/popup/        the panel
+test/e2e/         the test site and the browser checks
 ```
 
-In-app help is available from the popup's ⚙️ menu (Help & Privacy Policy).
+Design rules are in [DESIGN.md](DESIGN.md).
 
-## 🐛 Issues & Support
+## Support
 
-- **Bug Reports**: [GitHub Issues](https://github.com/srewoo/FlowScribe/issues)
-- **Feature Requests**: [GitHub Discussions](https://github.com/srewoo/FlowScribe/discussions)
-- **Support**: srewoo@gmail.com
-
-## 📄 License
-
-MIT License - see [LICENSE](LICENSE) for details.
-
-## 🙏 Acknowledgments
-
-- Built with modern web technologies and AI
-- Inspired by the need for better test automation tools
-- Thanks to the open-source testing community
-
----
-
-**FlowScribe** - Transform your manual testing workflow into automated excellence.
+[GitHub issues](https://github.com/srewoo/FlowScribe/issues) or srewoo@gmail.com. MIT License.

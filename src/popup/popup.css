@@ -152,6 +152,16 @@
 
 .framework { margin-top: var(--space-6); }
 
+.language-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.language-row label { color: var(--text-secondary); font-weight: var(--weight-medium); }
+.language-row .input { width: auto; min-width: 128px; }
+
 /* ===== Lists ===== */
 .list { overflow: hidden; }
 
@@ -214,6 +224,21 @@
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
+
+/* A failed replay explains itself on a second line of the step. */
+#actionsList > li { flex-wrap: wrap; gap: 0 var(--space-1); }
+.action-reason { flex-basis: 100%; padding: 0 var(--space-2) var(--space-2) var(--space-12); overflow-wrap: anywhere; }
+.action-result { display: inline-flex; font-size: var(--text-xs); color: var(--text-secondary); }
+.action-result.is-passed { color: var(--success); }
+.action-result.is-failed { color: var(--danger); }
+.action-result.is-skipped { color: var(--warning); }
+
+.replay-status { margin-bottom: var(--space-2); overflow-wrap: anywhere; }
+#addStepBtn { margin-top: var(--space-2); }
+
+/* ===== Edit step ===== */
+.step-fields { display: grid; gap: var(--space-3); }
+#stepSummary { color: var(--text-secondary); overflow-wrap: anywhere; }
 
 /* ===== Assertions ===== */
 .picker { display: grid; gap: var(--space-2); }
@@ -296,7 +321,7 @@
   overflow-x: auto;
 }
 
-.script-content code { font-family: inherit; }
+.script-content code { font-family: inherit; line-height: inherit; }
 
 .validation-row { display: flex; align-items: flex-start; gap: var(--space-2); }
 .validation-row .icon { margin-top: 2px; }

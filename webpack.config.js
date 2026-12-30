@@ -25,7 +25,7 @@ module.exports = {
         use: {
           loader: 'babel-loader',
           options: {
-            presets: ['@babel/preset-env']
+            presets: [['@babel/preset-env', { targets: { chrome: '116' } }]]
           }
         }
       },
@@ -80,8 +80,8 @@ module.exports = {
           to: 'icons'
         },
         {
-          from: 'src/content/iframe-recorder.js',
-          to: 'iframe-recorder.js'
+          from: 'src/content/dialog-hook.js',
+          to: 'dialog-hook.js'
         },
         {
           from: 'src/extension/pages/help.html',
@@ -90,18 +90,6 @@ module.exports = {
         {
           from: 'src/extension/pages/privacy-policy.html',
           to: 'privacy.html'
-        },
-        {
-          from: 'src/utils',
-          to: '.'
-        },
-        {
-          from: 'src/ai',
-          to: '.'
-        },
-        {
-          from: 'src/network',
-          to: '.'
         },
       ]
     })

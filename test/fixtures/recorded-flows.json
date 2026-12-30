@@ -1,0 +1,1526 @@
+{
+ "controls": {
+  "actions": [
+   {
+    "id": "43940482-dd8e-4928-9ee1-a57766291f19",
+    "type": "navigation",
+    "url": "http://127.0.0.1:4611/",
+    "tabId": 290766553,
+    "timestamp": 1798542889402
+   },
+   {
+    "id": "otunox6c-1",
+    "type": "click",
+    "timestamp": 1798542889644,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "email",
+     "role": "textbox",
+     "name": "Email",
+     "field": "email",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "textbox",
+       "name": "Email"
+      },
+      {
+       "by": "label",
+       "value": "Email"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"email\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "otunox6c-2",
+    "type": "input",
+    "timestamp": 1798542889668,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "email",
+     "role": "textbox",
+     "name": "Email",
+     "field": "email",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "textbox",
+       "name": "Email"
+      },
+      {
+       "by": "label",
+       "value": "Email"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"email\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "value": "ana@example.com",
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "otunox6c-3",
+    "type": "click",
+    "timestamp": 1798542889693,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "password",
+     "role": null,
+     "name": "Password",
+     "field": "password",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "label",
+       "value": "Password"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"password\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "otunox6c-4",
+    "type": "input",
+    "timestamp": 1798542889695,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "password",
+     "role": null,
+     "name": "Password",
+     "field": "password",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "label",
+       "value": "Password"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"password\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "value": "***MASKED***",
+    "sensitive": true,
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "otunox6c-5",
+    "type": "check",
+    "timestamp": 1798542889709,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "checkbox",
+     "tag": "input",
+     "type": "checkbox",
+     "role": "checkbox",
+     "name": "Remember me",
+     "field": "remember",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "checkbox",
+       "name": "Remember me"
+      },
+      {
+       "by": "label",
+       "value": "Remember me"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"remember\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "checked": true,
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "otunox6c-6",
+    "type": "click",
+    "timestamp": 1798542889726,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Sign in",
+     "field": "",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Sign in"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Sign in"
+      },
+      {
+       "by": "css",
+       "value": "#f > button:nth-of-type(1)"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "ff424f6e-b8b8-4c1c-bb93-65591192c4ba",
+    "type": "navigation",
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "title": "127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "tabId": 290766553,
+    "timestamp": 1798542889752
+   },
+   {
+    "id": "f58k67tm-1",
+    "type": "select",
+    "timestamp": 1798542890079,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "select",
+     "tag": "select",
+     "type": "select-one",
+     "role": "combobox",
+     "name": "Plan",
+     "field": "plan",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "css",
+       "value": "select[name=\"plan\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "values": [
+     "pro"
+    ],
+    "labels": [
+     "Pro"
+    ],
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-2",
+    "type": "select",
+    "timestamp": 1798542890083,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "select",
+     "tag": "select",
+     "type": "select-multiple",
+     "role": "listbox",
+     "name": "Teams",
+     "field": "teams",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "css",
+       "value": "select[name=\"teams\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "values": [
+     "qa",
+     "ops"
+    ],
+    "labels": [
+     "QA",
+     "Ops"
+    ],
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-3",
+    "type": "check",
+    "timestamp": 1798542890093,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "radio",
+     "tag": "input",
+     "type": "radio",
+     "role": "radio",
+     "name": "Large",
+     "field": "size",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "radio",
+       "name": "Large"
+      },
+      {
+       "by": "label",
+       "value": "Large"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"size\"][value=\"l\"]"
+      },
+      {
+       "by": "css",
+       "value": "section:nth-of-type(2) > label:nth-of-type(2) > input"
+      }
+     ],
+     "shadow": []
+    },
+    "checked": true,
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-4",
+    "type": "click",
+    "timestamp": 1798542890109,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "label",
+     "type": "",
+     "role": null,
+     "name": "Styled option",
+     "field": "",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "css",
+       "value": "section:nth-of-type(2) > label:nth-of-type(3)"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-5",
+    "type": "click",
+    "timestamp": 1798542890126,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "text",
+     "tag": "textarea",
+     "type": "textarea",
+     "role": "textbox",
+     "name": "Notes",
+     "field": "notes",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "css",
+       "value": "textarea[name=\"notes\"]"
+      },
+      {
+       "by": "css",
+       "value": "textarea"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-6",
+    "type": "input",
+    "timestamp": 1798542890231,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "text",
+     "tag": "textarea",
+     "type": "textarea",
+     "role": "textbox",
+     "name": "Notes",
+     "field": "notes",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "css",
+       "value": "textarea[name=\"notes\"]"
+      },
+      {
+       "by": "css",
+       "value": "textarea"
+      }
+     ],
+     "shadow": []
+    },
+    "value": "It's \"quoted\" \\ back\\slash ${x} `tick` {enter} <b>é 你好</b>",
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-7",
+    "type": "input",
+    "timestamp": 1798542890234,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "date",
+     "role": null,
+     "name": "Date",
+     "field": "date",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "label",
+       "value": "Date"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"date\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "value": "2026-03-09",
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-8",
+    "type": "input",
+    "timestamp": 1798542890237,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "range",
+     "role": "slider",
+     "name": "Volume",
+     "field": "volume",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "slider",
+       "name": "Volume"
+      },
+      {
+       "by": "label",
+       "value": "Volume"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"volume\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "value": "7",
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-9",
+    "type": "click",
+    "timestamp": 1798542890258,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "text",
+     "role": "textbox",
+     "name": "Search",
+     "field": "search",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "textbox",
+       "name": "Search"
+      },
+      {
+       "by": "label",
+       "value": "Search"
+      },
+      {
+       "by": "placeholder",
+       "value": "Search items"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"search\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-10",
+    "type": "input",
+    "timestamp": 1798542890281,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "text",
+     "role": "textbox",
+     "name": "Search",
+     "field": "search",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "textbox",
+       "name": "Search"
+      },
+      {
+       "by": "label",
+       "value": "Search"
+      },
+      {
+       "by": "placeholder",
+       "value": "Search items"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"search\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "value": "red shoes",
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-11",
+    "type": "press",
+    "timestamp": 1798542890283,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "text",
+     "role": "textbox",
+     "name": "Search",
+     "field": "search",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "textbox",
+       "name": "Search"
+      },
+      {
+       "by": "label",
+       "value": "Search"
+      },
+      {
+       "by": "placeholder",
+       "value": "Search items"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"search\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "key": "Enter",
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-12",
+    "type": "upload",
+    "timestamp": 1798542890304,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "file",
+     "tag": "input",
+     "type": "file",
+     "role": null,
+     "name": "Attachment",
+     "field": "file",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "label",
+       "value": "Attachment"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"file\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "files": [
+     "report.txt"
+    ],
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-13",
+    "type": "click",
+    "timestamp": 1798542890325,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Favourite",
+     "field": "fav-1798542889747",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Favourite"
+      },
+      {
+       "by": "css",
+       "value": "button[aria-label=\"Favourite\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-14",
+    "type": "click",
+    "timestamp": 1798542890342,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Edit",
+     "field": "",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "within",
+       "tag": "tr",
+       "text": "Beta",
+       "inner": {
+        "by": "text",
+        "tag": "button",
+        "value": "Edit"
+       }
+      },
+      {
+       "by": "css",
+       "value": "tr:nth-of-type(2) > td:nth-of-type(2) > button"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-15",
+    "type": "hover",
+    "timestamp": 1798542890879,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "section",
+     "type": "",
+     "role": null,
+     "name": "Account Profile",
+     "field": "",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "css",
+       "value": "section.menu"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-16",
+    "type": "click",
+    "timestamp": 1798542890879,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "a",
+     "type": "",
+     "role": "link",
+     "name": "Profile",
+     "field": "",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "link",
+       "name": "Profile"
+      },
+      {
+       "by": "text",
+       "tag": "a",
+       "value": "Profile"
+      },
+      {
+       "by": "css",
+       "value": "li > a"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-17",
+    "type": "drag",
+    "timestamp": 1798542890958,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "div",
+     "type": "",
+     "role": null,
+     "name": "Card",
+     "field": "card",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "css",
+       "value": "#card"
+      },
+      {
+       "by": "text",
+       "tag": "div",
+       "value": "Card"
+      }
+     ],
+     "shadow": []
+    },
+    "to": {
+     "kind": "other",
+     "tag": "div",
+     "type": "",
+     "role": null,
+     "name": "Drop here",
+     "field": "zone",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "css",
+       "value": "#zone"
+      },
+      {
+       "by": "text",
+       "tag": "div",
+       "value": "Drop here"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "ig2es4uh-1",
+    "type": "click",
+    "timestamp": 1798542891172,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Confirm widget",
+     "field": "",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Confirm widget"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Confirm widget"
+      },
+      {
+       "by": "css",
+       "value": "button"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [
+     "iframe"
+    ],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-18",
+    "type": "click",
+    "timestamp": 1798542891192,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Shadow action",
+     "field": "",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Shadow action"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Shadow action"
+      },
+      {
+       "by": "css",
+       "value": "button"
+      }
+     ],
+     "shadow": [
+      "fancy-box"
+     ]
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-19",
+    "type": "click",
+    "timestamp": 1798542891210,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Double",
+     "field": "dbl",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Double"
+      },
+      {
+       "by": "css",
+       "value": "#dbl"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Double"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-20",
+    "type": "click",
+    "timestamp": 1798542891211,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Double",
+     "field": "dbl",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Double"
+      },
+      {
+       "by": "css",
+       "value": "#dbl"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Double"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-21",
+    "type": "dblclick",
+    "timestamp": 1798542891211,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Double",
+     "field": "dbl",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Double"
+      },
+      {
+       "by": "css",
+       "value": "#dbl"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Double"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-22",
+    "type": "rightclick",
+    "timestamp": 1798542891226,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Context",
+     "field": "ctx",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Context"
+      },
+      {
+       "by": "css",
+       "value": "#ctx"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Context"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-23",
+    "type": "click",
+    "timestamp": 1798542891243,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Delete item",
+     "field": "ask",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Delete item"
+      },
+      {
+       "by": "css",
+       "value": "#ask"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Delete item"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-24",
+    "type": "dialog",
+    "timestamp": 1798542891252,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "dialog": {
+     "kind": "confirm",
+     "message": "Delete this item?",
+     "accepted": true,
+     "text": ""
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-25",
+    "type": "click",
+    "timestamp": 1798542891275,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Rename",
+     "field": "rename",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Rename"
+      },
+      {
+       "by": "css",
+       "value": "#rename"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Rename"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-26",
+    "type": "dialog",
+    "timestamp": 1798542891285,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "dialog": {
+     "kind": "prompt",
+     "message": "New name?",
+     "accepted": true,
+     "text": "New \"name\""
+    },
+    "frame": [],
+    "tabId": 290766553
+   },
+   {
+    "id": "f58k67tm-27",
+    "type": "click",
+    "timestamp": 1798542891309,
+    "url": "http://127.0.0.1:4611/dashboard?session=hhxadehmsp",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Finish",
+     "field": "finish",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Finish"
+      },
+      {
+       "by": "css",
+       "value": "#finish"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Finish"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766553
+   }
+  ],
+  "networkRequests": [
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:4611/api/login",
+    "statusCode": 200,
+    "timestamp": 1798542889728,
+    "tabId": 290766553
+   },
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:4611/api/finish",
+    "statusCode": 200,
+    "timestamp": 1798542891310,
+    "tabId": 290766553
+   }
+  ]
+ },
+ "tabs": {
+  "actions": [
+   {
+    "id": "5474b7f3-5f63-420e-b31c-9d80df3f2264",
+    "type": "navigation",
+    "url": "http://127.0.0.1:4611/",
+    "tabId": 290766555,
+    "timestamp": 1798542891812
+   },
+   {
+    "id": "uu6m9t5z-1",
+    "type": "click",
+    "timestamp": 1798542892043,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "email",
+     "role": "textbox",
+     "name": "Email",
+     "field": "email",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "textbox",
+       "name": "Email"
+      },
+      {
+       "by": "label",
+       "value": "Email"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"email\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766555
+   },
+   {
+    "id": "uu6m9t5z-2",
+    "type": "input",
+    "timestamp": 1798542892096,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "email",
+     "role": "textbox",
+     "name": "Email",
+     "field": "email",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "textbox",
+       "name": "Email"
+      },
+      {
+       "by": "label",
+       "value": "Email"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"email\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "value": "ana@example.com",
+    "frame": [],
+    "tabId": 290766555
+   },
+   {
+    "id": "uu6m9t5z-3",
+    "type": "click",
+    "timestamp": 1798542892109,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "password",
+     "role": null,
+     "name": "Password",
+     "field": "password",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "label",
+       "value": "Password"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"password\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766555
+   },
+   {
+    "id": "uu6m9t5z-4",
+    "type": "input",
+    "timestamp": 1798542892111,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "text",
+     "tag": "input",
+     "type": "password",
+     "role": null,
+     "name": "Password",
+     "field": "password",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "label",
+       "value": "Password"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"password\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "value": "***MASKED***",
+    "sensitive": true,
+    "frame": [],
+    "tabId": 290766555
+   },
+   {
+    "id": "uu6m9t5z-5",
+    "type": "check",
+    "timestamp": 1798542892143,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "checkbox",
+     "tag": "input",
+     "type": "checkbox",
+     "role": "checkbox",
+     "name": "Remember me",
+     "field": "remember",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "checkbox",
+       "name": "Remember me"
+      },
+      {
+       "by": "label",
+       "value": "Remember me"
+      },
+      {
+       "by": "css",
+       "value": "input[name=\"remember\"]"
+      }
+     ],
+     "shadow": []
+    },
+    "checked": true,
+    "frame": [],
+    "tabId": 290766555
+   },
+   {
+    "id": "uu6m9t5z-6",
+    "type": "click",
+    "timestamp": 1798542892159,
+    "url": "http://127.0.0.1:4611/",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Sign in",
+     "field": "",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Sign in"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Sign in"
+      },
+      {
+       "by": "css",
+       "value": "#f > button:nth-of-type(1)"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766555
+   },
+   {
+    "id": "907ab147-e840-4c41-aac3-08c8ce6d0a0f",
+    "type": "navigation",
+    "url": "http://127.0.0.1:4611/dashboard?session=z0btnivwxr",
+    "title": "127.0.0.1:4611/dashboard?session=z0btnivwxr",
+    "tabId": 290766555,
+    "timestamp": 1798542892188
+   },
+   {
+    "id": "l4665elt-1",
+    "type": "click",
+    "timestamp": 1798542892525,
+    "url": "http://127.0.0.1:4611/dashboard?session=z0btnivwxr",
+    "target": {
+     "kind": "other",
+     "tag": "a",
+     "type": "",
+     "role": "link",
+     "name": "Open details",
+     "field": "",
+     "opensTab": true,
+     "locators": [
+      {
+       "by": "role",
+       "role": "link",
+       "name": "Open details"
+      },
+      {
+       "by": "text",
+       "tag": "a",
+       "value": "Open details"
+      },
+      {
+       "by": "css",
+       "value": "section > a"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766555
+   },
+   {
+    "id": "1ba0d0bc-c5db-40a1-8b0e-2f7704b5214f",
+    "type": "navigation",
+    "url": "http://127.0.0.1:4611/details/48213",
+    "title": "127.0.0.1:4611/details/48213",
+    "tabId": 290766556,
+    "timestamp": 1798542892647
+   },
+   {
+    "id": "4q55dxvk-1",
+    "type": "click",
+    "timestamp": 1798542893199,
+    "url": "http://127.0.0.1:4611/details/48213",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Acknowledge",
+     "field": "",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Acknowledge"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Acknowledge"
+      },
+      {
+       "by": "css",
+       "value": "button"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766556
+   },
+   {
+    "id": "l4665elt-2",
+    "type": "click",
+    "timestamp": 1798542893227,
+    "url": "http://127.0.0.1:4611/dashboard?session=z0btnivwxr",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Double",
+     "field": "dbl",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Double"
+      },
+      {
+       "by": "css",
+       "value": "#dbl"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Double"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766555
+   },
+   {
+    "id": "l4665elt-3",
+    "type": "click",
+    "timestamp": 1798542893227,
+    "url": "http://127.0.0.1:4611/dashboard?session=z0btnivwxr",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Double",
+     "field": "dbl",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Double"
+      },
+      {
+       "by": "css",
+       "value": "#dbl"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Double"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766555
+   },
+   {
+    "id": "l4665elt-4",
+    "type": "dblclick",
+    "timestamp": 1798542893227,
+    "url": "http://127.0.0.1:4611/dashboard?session=z0btnivwxr",
+    "target": {
+     "kind": "other",
+     "tag": "button",
+     "type": "submit",
+     "role": "button",
+     "name": "Double",
+     "field": "dbl",
+     "opensTab": false,
+     "locators": [
+      {
+       "by": "role",
+       "role": "button",
+       "name": "Double"
+      },
+      {
+       "by": "css",
+       "value": "#dbl"
+      },
+      {
+       "by": "text",
+       "tag": "button",
+       "value": "Double"
+      }
+     ],
+     "shadow": []
+    },
+    "frame": [],
+    "tabId": 290766555
+   }
+  ],
+  "networkRequests": [
+   {
+    "method": "POST",
+    "url": "http://127.0.0.1:4611/api/login",
+    "statusCode": 200,
+    "timestamp": 1798542892160,
+    "tabId": 290766555
+   }
+  ]
+ }
+}

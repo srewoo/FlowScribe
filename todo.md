@@ -1,3 +1,120 @@
+# FlowScribe script-generation plan
+
+Status: done. Not committed.
+
+Goal: a recorded flow produces a script that runs unedited, and every area reaches 8-9/10.
+
+## How we will know
+Done means these pass, not that the code looks right:
+- A local test app covers every control below. The built extension records it in real Chromium, and the generated scripts are run against it.
+- Playwright, Cypress, Puppeteer and Selenium scripts pass unedited, apart from secrets set as environment variables.
+- Each scenario also has a negative check: break the app, and the script must fail.
+
+## Design
+Today each emitter in `background.js` interprets raw events by itself, so every bug exists four times. Instead:
+recorded actions -> one shared list of steps (`check`, `select`, `upload`, `click`...) -> one small emitter per framework.
+
+## Tasks
+
+### 1. Test bench first
+- [x] Local test app: login, checkbox, radio, select, upload, icon button, repeated buttons, hover menu, drag, iframe, shadow DOM, new tab, dialog
+- [x] Runner that records with the built extension and executes the generated scripts (the old failures were not saved as a separate baseline)
+
+### 2. Recorder (`src/content`)
+- [x] Record the nearest button, link or control instead of the icon or span inside it
+- [x] Capture control kind, checked state, selected options, file names and real label text
+- [x] Build ranked locators and test each one on the page; keep only those matching one element, else scope to a parent or use a position
+- [x] Add double-click, right-click, hover that reveals something, drag and drop, meaningful scroll, and dialogs
+- [x] Tag actions with their frame path and shadow path; remove the second, overlapping iframe recorder
+- [x] Tag actions with their tab, so new tabs become new-page steps
+- [x] Fix over-masking: the "pin" and "card" rules also match "shipping" and "discard"
+
+### 3. Generators (`src/generators`)
+- [x] Shared step builder: control kinds, duplicate removal, click-caused navigation as a URL check instead of `goto`
+- [x] Emitters moved out of `background.js`, one file per framework, with correct escaping
+- [x] Secrets read from environment variables, named in a comment at the top
+- [x] Network checks placed inside the test, with the wait started before the action that triggers the request
+- [x] Languages: see decision A
+
+### 4. AI path
+- [x] Replace the `new Function` check. Chrome blocks it (confirmed), so valid JavaScript output is always requested twice
+- [x] Send the verified locators and shared steps to the model; reject output that drops steps
+- [x] Use environment variables instead of the literal `{{PASSWORD}}`
+
+### 5. Panel
+- [x] Edit a step: value, locator (choose from verified ones), move up or down, insert
+- [x] Replay: run the steps on the page, marking each passed or failed
+- [x] Language choice next to framework
+- [x] Download a runnable project (zip): test, page objects the test really uses, config, dependencies, `.env.example`
+
+### 6. Privacy
+- [x] Remove typed values and token-like attributes from AI requests unless the user allows them
+- [x] Limit the files web pages can load from the extension to what the in-page panel needs
+
+### 7. Code health
+- [x] Delete unused code: see decision B
+- [x] Split `background.js`; new files stay under 300 lines
+- [x] Fix the Jest worker that does not exit; correct README claims
+
+### 8. Verify
+- [x] Unit tests for each control in each framework, the full runner, production build
+- [x] Re-score every area against the evidence, and list anything still below 8
+
+## Decisions needed
+- A. Languages. Recommended: Playwright and Cypress in TypeScript and JavaScript, Puppeteer in JavaScript, Selenium in Python and Java; remove C# and Selenium JavaScript from the README. Alternative: build those two as well.
+- B. Delete `test-generator.js`, `ai-service.js`, `assertion-generator.js`, `browser-api.js`, `settings-manager.js` (3,735 lines) and their tests. Recommended. The total test count will drop.
+- C. Replay without new permissions. Recommended: page-level events, so uploads and some browser-only behaviour cannot be replayed. Alternative: the `debugger` permission, which is more faithful but shows a Chrome warning banner and asks existing users to accept a new permission.
+- D. New packages: `acorn` (bundled, checks JavaScript syntax), `fflate` (bundled, makes the zip), `@playwright/test`, `cypress` and `puppeteer` (development only), plus Selenium in a throwaway Python environment.
+
+## Limits
+- The AI path needs a provider key for a live check. Without one it is tested up to the request and response handling only.
+
+## Review
+
+What changed
+- One shared step list now feeds one small emitter per framework, replacing the four interpreters in `background.js`.
+- The recorder understands controls, frames, shadow DOM, tabs, dialogs, hover menus and drag, and keeps only locators that match one element.
+- The panel can edit, add and move steps, replay them, choose a language and download a runnable project.
+- AI may only improve readability. Answers that change or drop a step are refused.
+- README, help and privacy pages now describe what the extension really does. Version is 5.1; Chrome 116 or newer.
+
+Found while checking in Chrome, and fixed
+- The assertion picker returned FlowScribe's own highlight class as the selector, and a pick could be recorded as a click.
+- Replay failed on CSS hover menus, and closed the docked panel by reloading its page.
+- Line numbers drifted from the code; the recording badge went back to 0 after a page load.
+- Panel checks did not compile in Cypress TypeScript.
+
+Found from a script recorded on a real app, and fixed
+- Assertions were shared by all recordings; each now belongs to its own.
+- An idle background worker lost network checks and the click that opens a page; it is kept awake while recording.
+- An AI answer that repeats or adds a step is refused.
+- The script view warns about a click repeated in a row and about a missing sign-in.
+- Doubled clicks: reproduced with the July 5.0 build, which saved every event twice on some pages, 0-2 ms apart. Such pairs now count as one; a real second click is kept.
+- Missing page checks: why 5.0 missed those page changes was not found. They are now rebuilt from the address saved with each old event.
+- AI answers were refused for moving the page-object lines. Playwright page objects are now declared as soon as their page exists, before the steps.
+
+Found by recording five public sites (shop, admin app, to-do, react-select, mixed pages), and fixed
+- Menu options chosen on mouse down were not recorded, or became a click on the section around them (`src/content/press.js`).
+- The browser's Back and Forward were taken for the result of the last click; the script now opens that page.
+- Temporary classes such as `--focus` were used in locators.
+- The recording badge covered carts and menus top right; it starts bottom left.
+- Selenium refused transparent checkboxes.
+- Result: 25 of 25 generated scripts pass on those sites. These cases are now on the test site too.
+- Open: elements with no text, id or label get long position-based locators.
+
+Checks: `npm test`, `npm run test:panel`, `npm run test:e2e`.
+
+Not done or not proven
+- No AI provider was called live; a local server stood in for one.
+- `recording-indicator.js` is about 400 lines, over the 300 limit.
+- Build tools still have 8 audit findings that need a breaking update of copy-webpack-plugin or have no simple fix. Shipped packages have none.
+- The README says MIT, but there is no LICENSE file.
+- Known limits are listed in the README.
+
+---
+
+# Previous plan (finished)
+
 # FlowScribe UI/UX improvement plan
 
 Status: done. Not committed.

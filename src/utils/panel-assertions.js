@@ -126,35 +126,36 @@ function jsCompare(actual, assertion) {
 }
 
 function jsCondition(assertion) {
-  const isVisible = "el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0 && doc.defaultView.getComputedStyle(el).visibility === 'visible'";
+  const isVisible = "el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility === 'visible'";
   const attribute = `el.getAttribute(${lit(assertion.attributeName)})`;
   return {
     visible: () => `!!el && ${isVisible}`,
     hidden: () => `!el || !(${isVisible})`,
     enabled: () => "!!el && !el.matches(':disabled')",
     disabled: () => "!!el && el.matches(':disabled')",
-    text: () => `!!el && ${jsCompare("el.textContent.replace(/\\s+/g, ' ').trim()", assertion)}`,
+    text: () => `!!el && ${jsCompare("(el.textContent || '').replace(/\\s+/g, ' ').trim()", assertion)}`,
     value: () => `!!el && ${jsCompare('String(el.value)', assertion)}`,
-    attribute: () => `!!el && ${attribute} !== null && ${jsCompare(attribute, assertion)}`,
+    attribute: () => `!!el && ${attribute} !== null && ${jsCompare(`String(${attribute})`, assertion)}`,
     count: () => `els.length === ${Number(assertion.value)}`
   }[assertion.type]();
 }
 
-function jsLookup(assertion) {
+/** `type` is the TypeScript type of the found elements, or '' for JavaScript. */
+function jsLookup(assertion, type = '') {
   const { kind, query } = toQuery(assertion);
   const lines = kind === 'css'
-    ? [`const els = Array.from(doc.querySelectorAll(${lit(query)}));`]
+    ? [`const els = Array.from(doc.querySelectorAll${type && `<${type}>`}(${lit(query)}));`]
     : [
         `const found = doc.evaluate(${lit(query)}, doc, null, 7, null);`,
-        'const els = Array.from({ length: found.snapshotLength }, (_, i) => found.snapshotItem(i));'
+        `const els = Array.from({ length: found.snapshotLength }, (_, i) => found.snapshotItem(i))${type && ` as ${type}[]`};`
       ];
   return assertion.type === 'count' ? lines : [...lines, 'const el = els[0];'];
 }
 
-function cypressLines(assertion) {
+function cypressLines(assertion, type) {
   return [
     'cy.document().should((doc) => {',
-    ...jsLookup(assertion).map(line => `  ${line}`),
+    ...jsLookup(assertion, type).map(line => `  ${line}`),
     `  expect(${jsCondition(assertion)}, ${lit(describe(assertion))}).to.equal(true);`,
     '});'
   ];
@@ -203,11 +204,45 @@ function seleniumLines(assertion) {
   return [`wait.until(lambda d: ${condition}, ${lit(`Expected: ${describe(assertion)}`)})`];
 }
 
+// ----- Selenium (Java) -----
+
+function javaCompare(actual, assertion) {
+  const expected = lit(expectedValue(assertion));
+  switch (assertion.comparison) {
+    case 'contains': return `${actual}.contains(${expected})`;
+    case 'startsWith': return `${actual}.startsWith(${expected})`;
+    case 'endsWith': return `${actual}.endsWith(${expected})`;
+    case 'matches': return `java.util.regex.Pattern.compile(${expected}).matcher(${actual}).find()`;
+    default: return `${actual}.equals(${expected})`;
+  }
+}
+
+function seleniumJavaLines(assertion) {
+  const { kind, query } = toQuery(assertion);
+  const by = `By.${kind === 'xpath' ? 'xpath' : 'cssSelector'}(${lit(query)})`;
+  const one = `d.findElement(${by})`;
+  const all = `d.findElements(${by})`;
+  const attribute = `${one}.getDomAttribute(${lit(assertion.attributeName)})`;
+  const condition = {
+    visible: () => `${one}.isDisplayed()`,
+    hidden: () => `${all}.stream().limit(1).noneMatch(WebElement::isDisplayed)`,
+    enabled: () => `${one}.isEnabled()`,
+    disabled: () => `!${one}.isEnabled()`,
+    text: () => javaCompare(`${one}.getDomProperty("textContent").replaceAll("\\\\s+", " ").trim()`, assertion),
+    value: () => javaCompare(`String.valueOf(${one}.getDomProperty("value"))`, assertion),
+    attribute: () => `${attribute} != null && ${javaCompare(attribute, assertion)}`,
+    count: () => `${all}.size() == ${Number(assertion.value)}`
+  }[assertion.type]();
+  return [`wait.withMessage(${lit(`Expected: ${describe(assertion)}`)}).until(d -> ${condition});`];
+}
+
 const RENDERERS = {
   playwright: { lines: playwrightLines, indent: '    ', comment: '//' },
-  cypress: { lines: cypressLines, indent: '    ', comment: '//' },
+  cypress: { lines: a => cypressLines(a), indent: '    ', comment: '//' },
+  'cypress-typescript': { lines: a => cypressLines(a, 'HTMLInputElement'), indent: '    ', comment: '//' },
   puppeteer: { lines: puppeteerLines, indent: '    ', comment: '//' },
-  selenium: { lines: seleniumLines, indent: '        ', comment: '#' }
+  selenium: { lines: seleniumLines, indent: '        ', comment: '#' },
+  'selenium-java': { lines: seleniumJavaLines, indent: '        ', comment: '//' }
 };
 
 const TYPES = new Set(['visible', 'hidden', 'enabled', 'disabled', 'text', 'value', 'attribute', 'count']);
@@ -223,30 +258,6 @@ function renderAssertions(assertions, framework) {
     .map(line => indent + line);
 }
 
-/** Prompt section asking the AI to keep the user's assertions; '' when there are none. */
-function assertionPrompt(assertions, framework) {
-  const lines = renderAssertions(assertions, framework);
-  if (lines.length === 0) return '';
-  return `\n\n## REQUIRED ASSERTIONS (added by the user):
-Include every check below, unchanged, inside the test body after the last recorded step. Define or import anything they rely on.
-${lines.join('\n')}`;
-}
-
-/**
- * Assertions whose selector or expected value appears nowhere in an AI script.
- * Quotes and escapes are ignored because the AI may restyle the code.
- */
-function findMissingAssertions(script, assertions) {
-  const plain = (text) => collapse(text).replace(/[\\'"`]/g, '');
-  const code = plain(script);
-  return (assertions || []).filter(({ selector, value, type, attributeName }) => {
-    const parts = [selector];
-    if (['text', 'value', 'attribute', 'count'].includes(type)) parts.push(value);
-    if (type === 'attribute') parts.push(attributeName);
-    return !parts.every(part => code.includes(plain(part)));
-  }).map(describe);
-}
-
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { renderAssertions, assertionPrompt, findMissingAssertions };
+  module.exports = { renderAssertions };
 }

@@ -1,7 +1,7 @@
 /**
  * session-actions.js — pure logic behind the background message handlers that
- * mutate a recording session's action list (ACTION_RECORDED, ACTIONS_RECORDED,
- * CLEAR_ACTIONS, UPDATE_ACTIONS). Kept free of chrome APIs so it's unit-testable
+ * mutate a recording session's action list (ACTION_RECORDED, ACTION_UPDATED,
+ * UPDATE_ACTIONS). Kept free of chrome APIs so it's unit-testable
  * in isolation; the service worker wires persistence around these.
  *
  * A "store" is `{ sessions: Map<id, session>, activeSessionsByTab: Map<tabId,id>,
@@ -51,23 +51,6 @@ function updateAction(store, action, tabId) {
   return true;
 }
 
-/** Append a batch of actions. Returns true if stored. */
-function appendActions(store, actions, tabId) {
-  const session = resolveActiveSession(store, tabId);
-  if (!session || !Array.isArray(actions) || !ownsTab(store, session, tabId)) return false;
-  if (!Array.isArray(session.actions)) session.actions = [];
-  session.actions.push(...actions);
-  return true;
-}
-
-/** Clear the session's actions (CLEAR_ACTIONS). Returns true if a session matched. */
-function clearActions(store, tabId) {
-  const session = resolveActiveSession(store, tabId);
-  if (!session) return false;
-  session.actions = [];
-  return true;
-}
-
 /** Replace the session's actions with an authoritative list (UPDATE_ACTIONS). */
 function replaceActions(store, actions, tabId) {
   const session = resolveActiveSession(store, tabId);
@@ -77,5 +60,5 @@ function replaceActions(store, actions, tabId) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { resolveActiveSession, ownsTab, appendAction, updateAction, appendActions, clearActions, replaceActions };
+  module.exports = { resolveActiveSession, ownsTab, appendAction, updateAction, replaceActions };
 }

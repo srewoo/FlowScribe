@@ -17,7 +17,7 @@
     <div class="container">
         <div class="header">
             <h1>FlowScribe Documentation</h1>
-            <p class="subtitle">Record a flow in your browser and turn it into a test script. Version 5.0.</p>
+            <p class="subtitle">Record a flow in your browser and turn it into a test script. Version 5.1.</p>
         </div>
 
         <!-- Table of Contents -->
@@ -80,7 +80,7 @@
                 <span class="step-number">5</span>
                 <div class="step-content">
                     <strong>Perform Your Test Actions</strong>
-                    <p>Click buttons, fill forms, navigate pages - FlowScribe captures everything.</p>
+                    <p>Use the page as you normally would. Each step appears in the panel.</p>
                 </div>
             </div>
 
@@ -95,7 +95,7 @@
             <div class="info-box success">
                 <div class="info-content">
                     <strong>Your script is ready</strong>
-                    Copy it to the clipboard or download it as a file.
+                    Copy it, download it as a file, or download a project that is ready to run.
                 </div>
             </div>
         </div>
@@ -109,8 +109,8 @@
 
             <div class="feature-grid">
                 <div class="feature-card">
-                    <div class="feature-title">Click Actions</div>
-                    <div class="feature-desc">Buttons, links, checkboxes, radio buttons, and any clickable elements
+                    <div class="feature-title">Clicks</div>
+                    <div class="feature-desc">Clicks, double clicks, right clicks, checkboxes, radio buttons, and hovers that open a menu
                     </div>
                 </div>
                 <div class="feature-card">
@@ -119,19 +119,19 @@
                 </div>
                 <div class="feature-card">
                     <div class="feature-title">Form Interactions</div>
-                    <div class="feature-desc">Dropdowns, date pickers, sliders, file uploads, and form submissions</div>
+                    <div class="feature-desc">Dropdowns, date pickers, sliders, file uploads, drag and drop, and keys such as Enter</div>
                 </div>
                 <div class="feature-card">
                     <div class="feature-title">Navigation</div>
-                    <div class="feature-desc">Page loads, URL changes, back/forward navigation, and redirects</div>
+                    <div class="feature-desc">Page loads, address changes, and tabs opened by a link</div>
                 </div>
                 <div class="feature-card">
-                    <div class="feature-title">Scrolling</div>
-                    <div class="feature-desc">Page scrolls and element scrolling within containers</div>
+                    <div class="feature-title">Dialogs and scrolling</div>
+                    <div class="feature-desc">Alert, confirm and prompt answers, and scrolling that loads more content</div>
                 </div>
                 <div class="feature-card">
-                    <div class="feature-title">iFrame Support</div>
-                    <div class="feature-desc">Actions inside iframes are captured with proper context</div>
+                    <div class="feature-title">Frames and shadow DOM</div>
+                    <div class="feature-desc">Steps inside iframes and open shadow roots</div>
                 </div>
             </div>
 
@@ -184,7 +184,7 @@
                 <div class="tab-header">
                     <span class="tab-name">Assertions Tab</span>
                 </div>
-                <p>Access the Assertion Builder by clicking the "Assertions" tab in the FlowScribe popup.</p>
+                <p>Access the Assertion Builder in the "Assertions" tab of the panel.</p>
             </div>
 
             <h3>Using the Element Picker</h3>
@@ -213,7 +213,7 @@
                 <span class="step-number">4</span>
                 <div class="step-content">
                     <strong>Configure Assertion</strong>
-                    <p>Reopen FlowScribe popup - the element data is automatically loaded. Choose your assertion type
+                    <p>The panel fills in the element for you. Choose your assertion type
                         and value.</p>
                 </div>
             </div>
@@ -279,7 +279,7 @@
                 </tr>
                 <tr>
                     <td><strong>Element Selector (CSS/XPath)</strong></td>
-                    <td>Choose selector type and enter or view the element selector string.</td>
+                    <td>Choose a selector type, then enter or check the selector.</td>
                 </tr>
                 <tr>
                     <td><strong>Assertion type</strong></td>
@@ -318,31 +318,26 @@
         <div class="section" id="script-generation">
             <h2>Script Generation</h2>
 
-            <h3>Generating Your Test Script</h3>
-            <p>After recording, select "Generate script" to create your test code. The script includes:</p>
+            <h3>Before You Generate</h3>
             <ul>
-                <li>All recorded user interactions</li>
-                <li>The most stable selector found for each element</li>
-                <li>Wait strategies for dynamic content</li>
-                <li>Your custom assertions</li>
-                <li>Framework-specific best practices</li>
+                <li><strong>Edit a step</strong> with the pencil icon: change its text, its position, or how the element is found. Every choice offered matched only that element while you were recording</li>
+                <li><strong>Add a step</strong> to check that a text is shown, press a key, open a page or scroll</li>
+                <li><strong>Switch a step off</strong> to leave it out without deleting it</li>
+                <li><strong>Replay</strong> runs the steps in your browser and shows which one fails and why</li>
             </ul>
 
-            <h3>Script Options</h3>
-            <div class="feature-grid">
-                <div class="feature-card">
-                    <div class="feature-title">Copy to Clipboard</div>
-                    <div class="feature-desc">One-click copy of the entire script</div>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-title">Export as File</div>
-                    <div class="feature-desc">Download as .js, .py, or .ts file</div>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-title">Export with POM</div>
-                    <div class="feature-desc">Include Page Object Model classes</div>
-                </div>
-            </div>
+            <h3>What You Get</h3>
+            <ul>
+                <li>One script with every step, wait and assertion</li>
+                <li>Checks that the right page opened and that requests which saved data still succeed</li>
+                <li>"Download project" adds the configuration, dependencies and a README with the commands to run it</li>
+            </ul>
+            <p>Passwords and similar values are never recorded. The script reads them from environment variables such as
+                <code>TEST_PASSWORD</code>. Files to upload go in the <code>test-files</code> folder.</p>
+
+            <h3>Limits of Replay</h3>
+            <p>Replay cannot choose files for you, and cannot open menus that react only to a real mouse. It says so on the
+                step. The generated scripts can do both.</p>
         </div>
 
         <!-- Frameworks -->
@@ -365,7 +360,7 @@
                     </tr>
                     <tr>
                         <td><strong>Selenium</strong></td>
-                        <td>Python, Java, C#, JS</td>
+                        <td>Python, Java</td>
                         <td>Enterprise, legacy browsers</td>
                         <td>Industry standard, WebDriver protocol</td>
                     </tr>
@@ -385,15 +380,16 @@
             </div>
 
             <h3>Framework Selection</h3>
-            <p>Choose your framework in the Record tab. You can change it at any time before you generate.</p>
+            <p>Choose the framework and language in the Record tab. You can change them at any time before you generate.</p>
+            <p>Cypress has one browser tab and cannot reach into frames from another site, so those steps are adapted or reported.
+                Selenium cannot read network responses, so it leaves those checks out.</p>
         </div>
 
         <!-- AI Features -->
         <div class="section" id="ai-features">
             <h2>AI Features</h2>
 
-            <p>FlowScribe integrates with leading AI providers to enhance your test scripts with intelligent
-                improvements.</p>
+            <p>AI is optional and off by default. Scripts are complete without it.</p>
 
             <h3>Supported AI Providers</h3>
             <div class="feature-grid">
@@ -415,14 +411,11 @@
                 </div>
             </div>
 
-            <h3>What AI Enhancement Does</h3>
-            <ul>
-                <li><strong>Intelligent Selectors</strong> - Generates the most stable, maintainable selectors</li>
-                <li><strong>Smart Assertions</strong> - Suggests additional assertions based on context</li>
-                <li><strong>Code Optimization</strong> - Improves code structure and readability</li>
-                <li><strong>Wait Strategies</strong> - Adds appropriate waits for dynamic content</li>
-                <li><strong>Error Handling</strong> - Includes retry logic and error recovery</li>
-            </ul>
+            <h3>What AI Does</h3>
+            <p>AI makes the finished script easier to read: a clearer test name, better comments and grouped steps. It may not
+                change what the script does. If an answer changes or drops a step, or has a syntax error, FlowScribe refuses it
+                and keeps the recorded script.</p>
+            <p>The values you typed are replaced by placeholders before the script is sent, unless you turn on "Send typed values too" in the settings.</p>
 
             <h3>Setting Up AI</h3>
             <div class="step">
@@ -436,7 +429,7 @@
                 <span class="step-number">2</span>
                 <div class="step-content">
                     <strong>Enable AI</strong>
-                    <p>Turn on "Use AI to write scripts"</p>
+                    <p>Turn on "Use AI to polish scripts"</p>
                 </div>
             </div>
             <div class="step">
@@ -486,13 +479,13 @@
                 </tr>
                 <tr>
                     <td><strong>Network Recording</strong></td>
-                    <td>Capture API requests and responses</td>
+                    <td>Note the method, address and status of requests that change data</td>
                     <td>Enabled</td>
                 </tr>
                 <tr>
                     <td><strong>POM Generation</strong></td>
                     <td>Create Page Object Model classes</td>
-                    <td>Enabled</td>
+                    <td>Off</td>
                 </tr>
             </table>
         </div>
@@ -501,41 +494,24 @@
         <div class="section" id="advanced">
             <h2>Advanced Features</h2>
 
-            <h3>Smart Selector Prioritization</h3>
-            <p>FlowScribe ranks selector strategies for each element and picks the most stable one available, in this order:</p>
+            <h3>How Elements Are Found</h3>
+            <p>Each candidate is tried on the page while you record, and kept only if it matches exactly one element. The order is:</p>
             <ol>
-                <li><code>data-testid</code> - Highest priority, most stable</li>
-                <li><code>#unique-id</code> - Semantic IDs</li>
-                <li><code>[aria-label]</code> - Accessibility attributes</li>
-                <li><code>[name]</code> - Form element names</li>
-                <li><code>role</code> + context - ARIA roles</li>
-                <li>Text content - Visible text</li>
-                <li>Smart XPath - Multiple fallbacks</li>
+                <li>Test attributes such as <code>data-testid</code></li>
+                <li>Role and name, as in button "Sign in"</li>
+                <li>Label, then placeholder</li>
+                <li>Visible text</li>
+                <li>The row or card it is in, for buttons that repeat</li>
+                <li>CSS, avoiding generated ids and class names</li>
             </ol>
 
             <h3>Page Object Model (POM)</h3>
-            <p>When enabled, FlowScribe automatically generates Page Object classes that:</p>
-            <ul>
-                <li>Group related elements by page section</li>
-                <li>Create reusable interaction methods</li>
-                <li>Separate test logic from page structure</li>
-                <li>Follow framework-specific patterns</li>
-            </ul>
+            <p>When enabled, the elements of each page go into their own class, which the test uses. The classes are part of the
+                project download.</p>
 
-            <h3>Network Recording</h3>
-            <p>Capture and mock network requests:</p>
-            <ul>
-                <li>REST API calls with request/response data</li>
-                <li>GraphQL operations with query names</li>
-                <li>Generate mock code for your framework</li>
-            </ul>
-
-            <div class="info-box">
-                <div class="info-content">
-                    <strong>Manifest V3 Limitation</strong>
-                    Due to Chrome's Manifest V3 restrictions, request body capture may be limited for some requests.
-                </div>
-            </div>
+            <h3>Network Checks</h3>
+            <p>While recording, FlowScribe notes the method, address and status of requests that change data on the same site. The
+                script then checks that the same requests still succeed. Headers, cookies and bodies are never read.</p>
 
             <h3>History & Sessions</h3>
             <p>Access the History tab to:</p>
@@ -565,18 +541,9 @@
                 <li><strong>Review generated code</strong> - Always review and customize scripts before committing</li>
                 <li><strong>Add meaningful assertions</strong> - Don't just record actions; validate outcomes</li>
                 <li><strong>Use Page Objects</strong> - Enable POM generation for maintainable tests</li>
-                <li><strong>Parameterize test data</strong> - Extract hardcoded values into variables</li>
+                <li><strong>Replay first</strong> - Find a broken step before you copy the script</li>
             </ul>
 
-            <h3>Selector Best Practices</h3>
-            <div class="info-box tip">
-                <div class="info-content">
-                    <strong>Selector Priority</strong>
-                    <p>FlowScribe prioritizes selectors in this order for maximum stability:</p>
-                    <code>data-testid</code> > <code>id</code> > <code>aria-label</code> > <code>name</code> >
-                    <code>text</code> > <code>css</code>
-                </div>
-            </div>
         </div>
 
         <!-- Troubleshooting -->
@@ -595,14 +562,14 @@
             <h4>Actions not being captured</h4>
             <ul>
                 <li>Ensure the page is fully loaded before interacting</li>
-                <li>Check if you're interacting inside an iframe (supported but may need page reload)</li>
-                <li>Some shadow DOM elements may have limited capture</li>
+                <li>Reload the page if it was open before FlowScribe was installed</li>
+                <li>Closed shadow roots, drag and drop built on pointer events, and shortcuts with Ctrl or Cmd are not recorded</li>
             </ul>
 
             <h4>Element picker not working</h4>
             <ul>
-                <li>The popup closes when you click - this is normal browser behavior</li>
-                <li>After clicking an element, reopen the popup to see the selected element</li>
+                <li>Reload the page and try again</li>
+                <li>The picker works in the page itself, not inside iframes</li>
                 <li>Press ESC to cancel element picker mode</li>
             </ul>
 
@@ -616,7 +583,7 @@
             <h4>Generated selectors don't work</h4>
             <ul>
                 <li>Add data-testid attributes to your application</li>
-                <li>Review and adjust selectors in the generated script</li>
+                <li>Replay the recording, then edit the failing step and choose another way to find the element</li>
             </ul>
 
             <h3>Browser Compatibility</h3>
@@ -627,19 +594,19 @@
                     <th>Notes</th>
                 </tr>
                 <tr>
-                    <td>Chrome 88+</td>
+                    <td>Chrome 116+</td>
                     <td>Full</td>
                     <td>Recommended</td>
                 </tr>
                 <tr>
-                    <td>Firefox 109+</td>
-                    <td>Full</td>
-                    <td>Use Firefox build</td>
+                    <td>Firefox</td>
+                    <td>Not supported</td>
+                    <td>Uses Chrome's side panel</td>
                 </tr>
                 <tr>
                     <td>Edge (Chromium)</td>
-                    <td>Full</td>
-                    <td>Use Chrome build</td>
+                    <td>Not tested</td>
+                    <td>Built on the same engine</td>
                 </tr>
                 <tr>
                     <td>Safari</td>

@@ -27,6 +27,7 @@
         <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></symbol>
         <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" /></symbol>
         <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" /></symbol>
         <symbol id="i-pick" viewBox="0 0 24 24"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51zM13 13l6 6" /></symbol>
         <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M8 12.5l3 3 5-6" /></symbol>
         <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01" /></symbol>
@@ -68,7 +69,7 @@
                     <span id="statusText" role="status">Ready to record</span>
                 </p>
                 <div class="recorder-time" id="duration">00:00</div>
-                <p class="recorder-meta"><span id="actionCount">0 actions</span>, <span id="assertionCount">0 assertions</span></p>
+                <p class="recorder-meta"><span id="actionCount">0 steps</span>, <span id="assertionCount">0 assertions</span></p>
                 <p class="recorder-url truncate" id="sessionUrl" hidden></p>
 
                 <!-- Order and emphasis are set per state in updateButtons() -->
@@ -103,20 +104,30 @@
                     <label class="option"><input type="radio" name="framework" value="cypress"><span>Cypress</span></label>
                     <label class="option"><input type="radio" name="framework" value="puppeteer"><span>Puppeteer</span></label>
                 </div>
+                <div class="language-row">
+                    <label for="language">Language</label>
+                    <select id="language" class="input"></select>
+                </div>
             </fieldset>
 
             <section class="section" aria-labelledby="actionsTitle">
                 <div class="section-header" id="actionsHeader">
-                    <h2 id="actionsTitle">Recorded actions <span class="count" id="actionListCount">0</span></h2>
+                    <h2 id="actionsTitle">Recorded steps <span class="count" id="actionListCount">0</span></h2>
                     <div class="section-actions" id="actionsToolbar">
+                        <button type="button" class="btn btn-quiet" id="replayBtn" title="Run these steps in the open tab">
+                            <svg class="icon icon-solid" aria-hidden="true"><use href="#i-play" /></svg>
+                            <span class="btn-label">Replay</span>
+                        </button>
                         <button type="button" class="btn btn-quiet" id="toggleActionsBtn" aria-expanded="true"
                             aria-controls="actionsBody">Collapse</button>
                         <button type="button" class="btn btn-quiet" id="clearActionsBtn">Clear all</button>
                     </div>
                 </div>
+                <p class="notice replay-status" id="replayStatus" role="status" hidden></p>
                 <div id="actionsBody">
                     <div class="filter-bar" id="actionsFilterBar" role="group" aria-label="Action types to include" hidden></div>
                     <ul class="card list" id="actionsList" hidden></ul>
+                    <button type="button" class="btn" id="addStepBtn" hidden>Add a step</button>
                 </div>
                 <p class="empty" id="actionsEmpty"></p>
             </section>
@@ -224,7 +235,7 @@
         </div>
 
         <footer class="footer">
-            <span class="version">v5.0</span>
+            <span class="version">v5.1</span>
             <a href="help.html" id="helpLink">Help</a>
             <a href="privacy.html" id="privacyLink">Privacy</a>
         </footer>
@@ -245,14 +256,16 @@
                     <input type="checkbox" id="enableNetworkRecording" checked>
                     <span>
                         <span class="setting-title">Record network requests</span>
-                        <span class="setting-desc">Capture API calls made while you record.</span>
+                        <span class="setting-desc">Notes which requests save data, so the script checks that they still succeed. Only the
+                            method, address and status are kept.</span>
                     </span>
                 </label>
                 <label class="setting-item">
-                    <input type="checkbox" id="enablePOMGeneration" checked>
+                    <input type="checkbox" id="enablePOMGeneration">
                     <span>
                         <span class="setting-title">Generate page objects</span>
-                        <span class="setting-desc">Create Page Object Model files with the script.</span>
+                        <span class="setting-desc">Puts the locators in one file per page, used by the test. Download the project to get
+                            them all.</span>
                     </span>
                 </label>
                 <label class="setting-item">
@@ -271,15 +284,24 @@
                 <label class="setting-item">
                     <input type="checkbox" id="enableAIToggle">
                     <span>
-                        <span class="setting-title">Use AI to write scripts</span>
-                        <span class="setting-desc">Uses your own API key. Without it, scripts come from built-in templates.</span>
+                        <span class="setting-title">Use AI to polish scripts</span>
+                        <span class="setting-desc">Improves names, comments and grouping with your own API key. It cannot change the
+                            recorded steps.</span>
                     </span>
                 </label>
                 <div class="notice notice-warning" id="aiWarning" hidden>
                     <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
-                    <span>Recorded actions will be sent to the provider you choose. API charges may apply.</span>
+                    <span>The generated script will be sent to the provider you choose. API charges may apply.</span>
                 </div>
                 <div class="ai-config" id="aiConfig" hidden>
+                    <label class="setting-item">
+                        <input type="checkbox" id="sendTypedValues">
+                        <span>
+                            <span class="setting-title">Send typed values too</span>
+                            <span class="setting-desc">When off, text you typed and address parameters are replaced with
+                                placeholders before sending. Passwords and similar fields are never recorded.</span>
+                        </span>
+                    </label>
                     <div class="field">
                         <label for="aiProvider">Provider</label>
                         <select id="aiProvider" class="input">
@@ -334,14 +356,90 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
                 <span id="aiFallbackMessage"></span>
             </div>
-            <div id="validationSummary"></div>
+            <div id="scriptNotes"></div>
             <pre class="script-content line-numbers" tabindex="0" aria-label="Script code"><code class="language-javascript" id="scriptContent"></code></pre>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn" id="downloadPOMBtn" hidden>Page objects</button>
             <button type="button" class="btn" id="copyScriptBtn">Copy</button>
-            <button type="button" class="btn btn-primary" id="downloadScriptBtn">Download</button>
+            <button type="button" class="btn" id="downloadScriptBtn">Download script</button>
+            <button type="button" class="btn btn-primary" id="downloadProjectBtn">Download project</button>
         </div>
+    </dialog>
+
+    <!-- Edit or add a step -->
+    <dialog id="stepModal" aria-labelledby="stepModalTitle">
+        <form id="stepForm" novalidate>
+            <div class="dialog-header"><h2 id="stepModalTitle">Edit step</h2></div>
+            <div class="dialog-body step-fields">
+                <p id="stepSummary"></p>
+                <div class="field" id="stepTypeField">
+                    <label for="stepType">What to do</label>
+                    <select id="stepType" class="input">
+                        <option value="expectText">Check that text is shown</option>
+                        <option value="press">Press a key</option>
+                        <option value="navigation">Go to an address</option>
+                    </select>
+                </div>
+                <div class="field" id="stepLocatorField">
+                    <label for="stepLocator">Find the element by</label>
+                    <select id="stepLocator" class="input" aria-describedby="stepLocatorHint"></select>
+                    <p class="field-hint" id="stepLocatorHint">Each of these matched only this element while recording.</p>
+                </div>
+                <div class="field" id="stepValueField">
+                    <label for="stepValue" id="stepValueLabel">Text to type</label>
+                    <textarea id="stepValue" class="input" rows="2" aria-describedby="stepValueError"></textarea>
+                    <p class="field-error" id="stepValueError" hidden></p>
+                </div>
+                <p class="field-hint" id="stepSecretNote" hidden>This value was not recorded. The script reads it from an environment variable.</p>
+                <div class="field" id="stepUrlField">
+                    <label for="stepUrl">Address</label>
+                    <input type="url" id="stepUrl" class="input input-mono" autocomplete="off" spellcheck="false" aria-describedby="stepUrlError">
+                    <p class="field-error" id="stepUrlError" hidden></p>
+                </div>
+                <div class="field" id="stepKeyField">
+                    <label for="stepKey">Key</label>
+                    <select id="stepKey" class="input">
+                        <option value="Enter">Enter</option>
+                        <option value="Escape">Escape</option>
+                        <option value="Tab">Tab</option>
+                        <option value="ArrowUp">Arrow up</option>
+                        <option value="ArrowDown">Arrow down</option>
+                        <option value="ArrowLeft">Arrow left</option>
+                        <option value="ArrowRight">Arrow right</option>
+                    </select>
+                </div>
+                <div class="field" id="stepCheckedField">
+                    <label for="stepChecked">Set to</label>
+                    <select id="stepChecked" class="input">
+                        <option value="true">Checked</option>
+                        <option value="false">Unchecked</option>
+                    </select>
+                </div>
+                <div class="field" id="stepPositionField">
+                    <label for="stepPosition">Position</label>
+                    <select id="stepPosition" class="input"></select>
+                </div>
+            </div>
+            <div class="dialog-footer">
+                <button type="button" class="btn" id="cancelStepBtn">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="saveStepBtn">Save step</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Values that were not recorded, for replay -->
+    <dialog id="secretsModal" aria-labelledby="secretsModalTitle">
+        <form id="secretsForm">
+            <div class="dialog-header"><h2 id="secretsModalTitle">Enter hidden values</h2></div>
+            <div class="dialog-body step-fields">
+                <p>These were not recorded because they look sensitive. They are used for replay only and forgotten when the panel closes.</p>
+                <div class="step-fields" id="secretsFields"></div>
+            </div>
+            <div class="dialog-footer">
+                <button type="button" class="btn" id="cancelSecretsBtn">Cancel</button>
+                <button type="submit" class="btn btn-primary">Replay</button>
+            </div>
+        </form>
     </dialog>
 
     <!-- Confirmation -->
@@ -378,7 +476,6 @@
     <script src="lib/prism-typescript.min.js"></script>
     <script src="lib/prism-python.min.js"></script>
     <script src="lib/prism-java.min.js"></script>
-    <script src="lib/prism-csharp.min.js"></script>
     <script src="lib/prism-line-numbers.min.js"></script>
     <script src="popup.js"></script>
 </body>
